@@ -58,6 +58,31 @@ Key behaviors:
 
 `onRequest` → Route Handler → `defer` callbacks (reverse order)
 
+With validation configured, the full order for one request is:
+
+1. `onRequest` hooks
+2. Request validation (on failure, the request validation failure handler responds and the handler does not run)
+3. Route handler
+4. Response validation
+5. `onError` hooks, if any step throws
+6. `defer` callbacks, always
+
+Response validation checks only the response returned by the route handler. Responses returned early by `onRequest`, by a request validation failure handler, or by `onError` are not validated against the response schema.
+
+### Unmatched Routes
+
+A request that matches no route runs no hooks. Kori answers with `onRouteNotFound`, which by default returns a plain-text `404 Not Found`. Pass your own to return, for example, JSON in your API's error format:
+
+```typescript
+const app = createKori({
+  onRouteNotFound: () =>
+    Response.json(
+      { error: { type: 'NOT_FOUND', message: 'Not Found' } },
+      { status: 404 },
+    ),
+});
+```
+
 ```typescript
 const app = createKori()
   .onRequest((ctx) => {
