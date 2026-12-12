@@ -209,7 +209,7 @@ const app = createKori({
     // Global response validation error handling
     ctx.log().error('Response validation failed globally', { error });
 
-    // Return undefined to use the original response
+    // Return nothing to fall through to the default behavior (log, send the original response)
   },
 });
 ```
@@ -222,7 +222,7 @@ Response validation error handlers follow the same priority as request validatio
 2. Instance-level handler (if provided)
 3. Default behavior (log warning, send original response)
 
-Each handler can choose to handle the error or pass it to the next handler by not returning a response. This allows specific handlers to only deal with certain error types.
+Each handler can choose to handle the error or pass it to the next handler by not returning a response. A route-level handler that returns nothing therefore falls through to the instance-level handler, not straight to the original response. This allows specific handlers to only deal with certain error types.
 
 ## Stream Response Handling
 
