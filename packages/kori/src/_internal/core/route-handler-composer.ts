@@ -1,5 +1,6 @@
 import {
   executeHandlerDeferredCallbacks,
+  hasJsonBody,
   isKoriResponse,
   type KoriEnvironment,
   type KoriHandlerContext,
@@ -8,7 +9,6 @@ import {
 } from '../../context/index.js';
 import { KoriError, KoriErrorCode } from '../../error/index.js';
 import { type KoriOnRequestHook, type KoriOnErrorHook } from '../../hook/index.js';
-import { MediaType } from '../../http/index.js';
 import { createKoriSystemLogger } from '../../logging/index.js';
 import { type KoriRequestSchemaBase } from '../../request-schema/index.js';
 import { type KoriResponseSchemaBase } from '../../response-schema/index.js';
@@ -26,19 +26,6 @@ import {
 import { type KoriValidatorBase } from '../../validator/index.js';
 import { resolveRequestValidator } from '../request-validation-resolver/index.js';
 import { resolveResponseValidator } from '../response-validation-resolver/index.js';
-
-/**
- * Whether the response carries a JSON value set through `json()`.
- */
-function isJsonBody(res: KoriResponse): boolean {
-  const body = res.getBody();
-  return (
-    !res.isStream() &&
-    body !== undefined &&
-    typeof body !== 'string' &&
-    res.getMediaType() === MediaType.APPLICATION_JSON
-  );
-}
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type KoriOnRequestHookAny = KoriOnRequestHook<any, any, any, any, any>;
@@ -380,7 +367,7 @@ export function composeRouteHandler<
           return handlerResult;
         }
         // If handler returns void, fall through to return original response
-      } else if (isJsonBody(response)) {
+      } else if (hasJsonBody(response)) {
         // Send the validated output so that keys the schema strips (and its
         // transforms) apply to what the client receives.
         response.json(responseValidationResult.value.body);
