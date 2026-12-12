@@ -193,10 +193,6 @@ export function createOpenApiDocumentGenerator(options: {
   const generate: OpenApiDocumentGenerator = ({ routeDefinitions, log }) => {
     const paths: PathsObject = {};
     const defsRegistry = createSchemaDefsRegistry();
-    const convertAndHoist: ConvertSchemaFn = ({ schema, io }) => {
-      const schemaObject = convertSchema({ schema, io });
-      return schemaObject ? defsRegistry.hoist({ schemaObject, io, log }) : undefined;
-    };
 
     for (const routeDef of routeDefinitions) {
       const metadata = routeDef.pluginMeta?.[OpenApiPluginMetaKey] as OpenApiPluginMeta;
@@ -223,6 +219,11 @@ export function createOpenApiDocumentGenerator(options: {
         routeLog.info('Skipping route with wildcard path');
         continue;
       }
+
+      const convertAndHoist: ConvertSchemaFn = ({ schema, io }) => {
+        const schemaObject = convertSchema({ schema, io });
+        return schemaObject ? defsRegistry.hoist({ schemaObject, io, log: routeLog }) : undefined;
+      };
 
       const operation: OperationObject = {
         operationId: metadata?.operationId ?? generateOperationId({ path: openApiPath, method: openApiMethod }),
