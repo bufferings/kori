@@ -1,4 +1,5 @@
 import { type KoriRoutePluginMeta } from '@korix/kori';
+import { type SecurityRequirementObject } from 'openapi3-ts/oas31';
 
 /**
  * Symbol key for storing OpenAPI plugin metadata in route definitions.
@@ -24,6 +25,8 @@ export type OpenApiPluginMeta = {
   operationId?: string;
   /** If true, excludes this route from the OpenAPI document */
   exclude?: boolean;
+  /** Security requirements for this operation; overrides the document-level ones (`[]` marks it as public) */
+  security?: SecurityRequirementObject[];
 };
 
 /**

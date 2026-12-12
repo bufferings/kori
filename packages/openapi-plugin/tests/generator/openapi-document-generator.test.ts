@@ -427,6 +427,29 @@ describe('createOpenApiDocumentGenerator', () => {
     });
   });
 
+  describe('security', () => {
+    test('emits security schemes, document security and per-route overrides', () => {
+      const generator = createOpenApiDocumentGenerator({
+        info: { title: 'Test', version: '1.0.0' },
+        converters: [mockConverter],
+        securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer' } },
+        security: [{ bearerAuth: [] }],
+      });
+
+      const routeDefinitions: KoriRouteDefinition[] = [
+        { method: 'GET', path: '/todos' },
+        { method: 'GET', path: '/health', pluginMeta: openApiMeta({ security: [] }) },
+      ];
+
+      const doc = generator({ routeDefinitions, log: createLoggerStub() });
+
+      expect(doc.security).toEqual([{ bearerAuth: [] }]);
+      expect(doc.components).toEqual({ securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer' } } });
+      expect(doc.paths?.['/todos']?.get?.security).toBeUndefined();
+      expect(doc.paths?.['/health']?.get?.security).toEqual([]);
+    });
+  });
+
   describe('metadata handling', () => {
     test('includes OpenAPI metadata from route', () => {
       const generator = createOpenApiDocumentGenerator({
