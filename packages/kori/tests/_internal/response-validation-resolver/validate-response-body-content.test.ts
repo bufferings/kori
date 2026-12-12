@@ -145,4 +145,58 @@ describe('resolveResponseValidator - Content body validation', () => {
       responseMediaType: 'text/plain',
     });
   });
+
+  describe('no-body entries', () => {
+    const noBodySchema = createKoriResponseSchema({
+      provider: 'test-provider',
+      responses: {
+        '204': { description: 'Deleted', content: {} },
+      },
+    });
+    const emptyResponse = {
+      getStatus: () => 204,
+      getMediaType: () => undefined,
+      getBody: () => undefined,
+      isStream: () => false,
+    } as any;
+
+    test('accepts an empty response for an entry with no media types', async () => {
+      const v = resolveResponseValidator({ validator: testResponseValidator, schema: noBodySchema });
+      if (!v) {
+        expect.unreachable('for type narrowing');
+      }
+
+      const result = await v(emptyResponse);
+
+      expect(result.success).toBe(true);
+    });
+
+    test('rejects a body for an entry with no media types', async () => {
+      const v = resolveResponseValidator({ validator: testResponseValidator, schema: noBodySchema });
+      if (!v) {
+        expect.unreachable('for type narrowing');
+      }
+
+      const result = await v({ ...emptyResponse, getMediaType: () => 'application/json', getBody: () => ({}) });
+
+      expect(result.success).toBe(false);
+    });
+
+    test('still requires a content type when the entry declares media types', async () => {
+      const v = resolveResponseValidator({
+        validator: testResponseValidator,
+        schema: createKoriResponseSchema({
+          provider: 'test-provider',
+          responses: { '204': { content: { 'application/json': jsonSchema } } },
+        }),
+      });
+      if (!v) {
+        expect.unreachable('for type narrowing');
+      }
+
+      const result = await v(emptyResponse);
+
+      expect(result.success).toBe(false);
+    });
+  });
 });

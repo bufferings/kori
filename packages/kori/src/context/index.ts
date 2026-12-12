@@ -10,4 +10,4 @@ export {
   type KoriInstanceContext,
 } from './instance-context.js';
 export { createKoriRequest, type KoriRequest } from './request.js';
-export { createKoriResponse, isKoriResponse, type KoriResponse } from './response.js';
+export { createKoriResponse, hasJsonBody, isKoriResponse, type KoriResponse } from './response.js';

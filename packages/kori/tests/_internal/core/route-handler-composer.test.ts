@@ -613,6 +613,64 @@ describe('composeRouteHandler', () => {
       expect(validateFn).toHaveBeenCalledTimes(1);
       expect(handler).toHaveBeenCalledTimes(1);
     });
+
+    test('sends the validated JSON value instead of the original body', async () => {
+      const strippingValidator = createKoriValidator({
+        provider: testProvider,
+        validate: ({ value }) => {
+          const { internalNote: _internalNote, ...rest } = value as Record<string, unknown>;
+          return succeed(rest as any);
+        },
+      });
+
+      const composed = composeRouteHandler({
+        instanceOptions: createInstanceOptions({ responseValidator: strippingValidator }),
+        routeOptions: createRouteOptions({
+          handler: (ctx: any) => ctx.res.json({ id: 'u1', internalNote: 'secret' }),
+          responseSchema: testResponseSchema,
+        }),
+      });
+
+      const res = await composed(createMockContext() as any);
+
+      expect(res.getBody()).toEqual({ id: 'u1' });
+      expect(await res.build().json()).toEqual({ id: 'u1' });
+    });
+
+    test('replaces a JSON string body with the validated value', async () => {
+      const composed = composeRouteHandler({
+        instanceOptions: createInstanceOptions({
+          responseValidator: createKoriValidator({
+            provider: testProvider,
+            validate: () => succeed('validated' as any),
+          }),
+        }),
+        routeOptions: createRouteOptions({
+          handler: (ctx: any) => ctx.res.json('original'),
+          responseSchema: testResponseSchema,
+        }),
+      });
+
+      const res = await composed(createMockContext() as any);
+
+      expect(await res.build().json()).toBe('validated');
+    });
+
+    test('keeps a text body as is', async () => {
+      const composed = composeRouteHandler({
+        instanceOptions: createInstanceOptions({
+          responseValidator: createKoriValidator({ provider: testProvider, validate: () => succeed('changed' as any) }),
+        }),
+        routeOptions: createRouteOptions({
+          handler: (ctx: any) => ctx.res.text('original'),
+          responseSchema: testResponseSchema,
+        }),
+      });
+
+      const res = await composed(createMockContext() as any);
+
+      expect(res.getBody()).toBe('original');
+    });
   });
 
   describe('response validation failure handlers', () => {
