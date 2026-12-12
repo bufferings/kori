@@ -3,7 +3,6 @@ packages:
 
 catalog:
   '@types/node': 22.20.7
-  eslint: 10.16.0
   rimraf: 6.1.4
   tsdown: 0.23.8
   typescript: 6.0.3
@@ -11,4 +10,3 @@ catalog:
 
 # Supply-chain protection: only install versions published at least 7 days ago (minutes)
 minimumReleaseAge: 10080
-

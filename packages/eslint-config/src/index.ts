@@ -1,1 +1,1 @@
-export { baseConfig, koriConfig } from './config.js';
+export { asciiOnlySource, noDuplicateExportFrom, noIndexImports } from './rules/index.js';

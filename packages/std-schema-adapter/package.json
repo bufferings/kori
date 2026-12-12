@@ -48,8 +48,7 @@
   "scripts": {
     "clean": "rimraf dist *.tsbuildinfo .turbo .tsup",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint .",
-    "lint:fix": "eslint . --fix",
+    "lint": "ks check-barrel-internal",
     "build": "tsdown --tsconfig tsconfig.build.json",
     "test": "vitest run",
     "test:watch": "vitest"
@@ -59,12 +58,11 @@
     "@standard-schema/spec": "^1.1.0"
   },
   "devDependencies": {
-    "@korix/eslint-config": "workspace:*",
     "@korix/kori": "workspace:*",
+    "@korix/script": "workspace:*",
     "@standard-schema/spec": "1.1.0",
     "@types/node": "catalog:",
     "arktype": "^3.0.4",
-    "eslint": "catalog:",
     "rimraf": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
