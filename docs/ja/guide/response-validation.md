@@ -84,6 +84,8 @@ app.get('/users/:id', {
 
 > 注意：レスポンスバリデーションは、ランタイムでデータのみをチェックします。`ctx.res.json()`とスキーマの不一致はTypeScriptでは検出されません。これらはハンドラー完了後に検出されます。
 
+JSONボディのバリデーションが成功すると、Koriはハンドラーが`ctx.res.json()`に渡したオブジェクトではなく、バリデーション後の出力を送信します。スキーマが取り除くフィールド（例えばZodの`z.object`で宣言していないキー）は送信されず、スキーマの変換（transform）もレスポンスに適用されます。
+
 ## レスポンススキーマパターン
 
 ### ステータスコードマッチング
@@ -133,6 +135,23 @@ app.get('/data', {
   }),
   handler: (ctx) => {
     // ハンドラーロジック
+  },
+});
+```
+
+### ボディのないレスポンス
+
+ボディのないレスポンス（`204 No Content`など）は、空の`content`マッピングで宣言します。空のレスポンスはバリデーションを通過し、ボディのあるレスポンスは失敗します：
+
+```typescript
+app.delete('/users/:id', {
+  responseSchema: stdResponseSchema({
+    '204': { description: 'User deleted', content: {} },
+    '404': ErrorSchema,
+  }),
+  handler: (ctx) => {
+    // 削除処理
+    return ctx.res.status(204).empty();
   },
 });
 ```
