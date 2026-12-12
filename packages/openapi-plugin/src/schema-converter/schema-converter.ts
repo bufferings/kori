@@ -2,12 +2,22 @@ import { type KoriSchemaBase } from '@korix/kori';
 import { type SchemaObject } from 'openapi3-ts/oas31';
 
 /**
+ * Which side of a schema to describe.
+ *
+ * `input` is what the schema accepts (used for requests), `output` is what it
+ * produces (used for responses). They differ for defaults and transforms: a
+ * field with a default is optional on input but always present on output.
+ */
+export type SchemaIo = 'input' | 'output';
+
+/**
  * Function type for converting Kori schemas to OpenAPI schema objects.
  *
  * @param schema - Kori schema to convert
+ * @param io - Side of the schema to describe; converters treat a missing value as `output`
  * @returns OpenAPI SchemaObject, or undefined if conversion fails
  */
-export type ConvertSchemaFn = ({ schema }: { schema: KoriSchemaBase }) => SchemaObject | undefined;
+export type ConvertSchemaFn = ({ schema, io }: { schema: KoriSchemaBase; io?: SchemaIo }) => SchemaObject | undefined;
 
 /**
  * Schema converter interface for extending OpenAPI document generation.
