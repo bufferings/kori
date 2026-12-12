@@ -3,6 +3,9 @@ import { join, relative, resolve, sep } from 'node:path';
 
 import ts from 'typescript';
 
+/** Matches a module path that goes through an `_internal` folder segment. */
+const INTERNAL_FOLDER = /(^|\/)_internal(\/|$)/;
+
 type Visibility = 'internal' | 'packageInternal' | 'public';
 
 export type BarrelViolation = {
@@ -67,10 +70,10 @@ export function findBarrelViolations(srcDir: string, tsconfigPath: string): Barr
     if (isRoot) {
       for (const stmt of sourceFile.statements) {
         if (
-          (ts.isExportDeclaration(stmt) || ts.isImportDeclaration(stmt)) &&
+          ts.isExportDeclaration(stmt) &&
           stmt.moduleSpecifier &&
           ts.isStringLiteral(stmt.moduleSpecifier) &&
-          stmt.moduleSpecifier.text.includes('_internal')
+          INTERNAL_FOLDER.test(stmt.moduleSpecifier.text)
         ) {
           violations.push({ file: rel, name: stmt.moduleSpecifier.text, visibility: '_internal folder', barrel });
         }

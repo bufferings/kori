@@ -75,4 +75,10 @@ describe('findBarrelViolations', () => {
     write('src/index.ts', "export { x } from './_internal/x.js';");
     expect(run()).toEqual([expect.objectContaining({ name: './_internal/x.js', visibility: '_internal folder' })]);
   });
+
+  test('does not treat folders that merely contain "_internal" as internal', () => {
+    write('src/not_internal/x.ts', 'export const x = 1;');
+    write('src/index.ts', "export { x } from './not_internal/x.js';");
+    expect(run()).toEqual([]);
+  });
 });
