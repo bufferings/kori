@@ -155,7 +155,7 @@ Enables response validation for the Kori application.
 
 Options:
 
-- `onResponseValidationFailure` - Optional callback for handling validation failures. Response validation failures are logged but do not affect the response sent to clients.
+- `onResponseValidationFailure` - Optional callback for handling validation failures. If it returns no response, Kori's default applies: the failure is logged at error level and the client receives a `500` instead of the invalid response (or, with `createKori({ responseValidation: 'log' })`, the original response).
 
 ### `enableStdRequestAndResponseValidation(options?)`
 

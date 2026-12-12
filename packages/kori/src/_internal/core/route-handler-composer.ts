@@ -2,6 +2,7 @@ import {
   executeHandlerDeferredCallbacks,
   hasJsonBody,
   isKoriResponse,
+  resetKoriResponse,
   type KoriEnvironment,
   type KoriHandlerContext,
   type KoriRequest,
@@ -9,6 +10,7 @@ import {
 } from '../../context/index.js';
 import { KoriError, KoriErrorCode } from '../../error/index.js';
 import { type KoriOnRequestHook, type KoriOnErrorHook } from '../../hook/index.js';
+import { type KoriResponseValidationMode } from '../../kori/index.js';
 import { createKoriSystemLogger } from '../../logging/index.js';
 import { type KoriRequestSchemaBase } from '../../request-schema/index.js';
 import { type KoriResponseSchemaBase } from '../../response-schema/index.js';
@@ -188,25 +190,67 @@ function createRequestValidationFailureHandler<
   };
 }
 
+function describeResponseValidationFailure(reason: ResponseValidationFailureBase): string {
+  if (reason.statusCode) {
+    return `no response schema for status code ${reason.statusCode.statusCode}`;
+  }
+  if (reason.body?.stage === 'pre-validation') {
+    return `${reason.body.type}: ${reason.body.message}`;
+  }
+  if (reason.body?.stage === 'validation') {
+    return 'body does not match the response schema';
+  }
+  return 'unknown reason';
+}
+
+/**
+ * Default handling of a response validation failure.
+ *
+ * - 'strict': logs at error level, discards everything the handler set on the
+ *   response (status, headers, cookies, body) and answers 500.
+ * - 'log': logs at warn level and lets the original response through.
+ */
 function fallbackResponseValidationFailureHandler<
   Env extends KoriEnvironment,
   Req extends KoriRequest,
   Res extends KoriResponse,
->(ctx: KoriHandlerContext<Env, Req, Res>, reason: ResponseValidationFailureBase): void {
+>(
+  ctx: KoriHandlerContext<Env, Req, Res>,
+  reason: ResponseValidationFailureBase,
+  mode: KoriResponseValidationMode,
+): KoriResponse | void {
   const sys = createKoriSystemLogger({ baseLogger: ctx.log() });
-  sys.info('Response validation failed', {
+  const method = ctx.req.method();
+  const path = ctx.req.pathTemplate();
+  const status = ctx.res.getStatus();
+  const description = describeResponseValidationFailure(reason);
+  const meta = {
     type: 'response-validation',
+    method,
+    path,
+    status,
     err: reason,
-  });
-  return undefined;
+  };
+
+  if (mode === 'log') {
+    sys.warn(`Response validation failed for ${method} ${path} (status ${status}): ${description}`, meta);
+    return undefined;
+  }
+
+  sys.error(
+    `Response validation failed for ${method} ${path} (status ${status}): ${description}. Sending 500 instead`,
+    meta,
+  );
+  resetKoriResponse(ctx.res);
+  return ctx.res.internalError({ message: 'Response validation failed' });
 }
 
 /**
  * Creates response validation failure handler with cascading fallback logic.
  *
  * Tries route-level handler first, then instance-level handler. If no custom
- * handler is provided or handles the failure, logs a warning and allows the
- * original response to be returned.
+ * handler returns a response, applies the default for the mode: a 500 in
+ * 'strict' mode, the original response (logged at warn level) in 'log' mode.
  */
 function createResponseValidationFailureHandler<
   Env extends KoriEnvironment,
@@ -218,9 +262,11 @@ function createResponseValidationFailureHandler<
 >({
   instanceHandler,
   routeHandler,
+  mode,
 }: {
   instanceHandler?: KoriInstanceResponseValidationFailureHandler<Env, Req, Res, ResV>;
   routeHandler?: KoriRouteResponseValidationFailureHandler<Env, Req, Res, Path, ResV, ResS>;
+  mode: KoriResponseValidationMode;
 }): (
   ctx: KoriHandlerContext<Env, WithPathParams<Req, Path>, Res>,
   reason: ResponseValidationFailureBase,
@@ -243,7 +289,7 @@ function createResponseValidationFailureHandler<
     }
 
     // 3. Fallback to default handler
-    return fallbackResponseValidationFailureHandler(ctx, reason);
+    return fallbackResponseValidationFailureHandler(ctx, reason, mode);
   };
 }
 
@@ -258,6 +304,8 @@ type InstanceOptions<
   responseValidator?: ResV;
   instanceOnRequestValidationFailure?: KoriInstanceRequestValidationFailureHandler<Env, Req, Res, ReqV>;
   instanceOnResponseValidationFailure?: KoriInstanceResponseValidationFailureHandler<Env, Req, Res, ResV>;
+  /** Default handling of response validation failures (defaults to 'strict') */
+  responseValidation?: KoriResponseValidationMode;
   requestHooks: KoriOnRequestHookAny[];
   errorHooks: KoriOnErrorHookAny[];
 };
@@ -338,6 +386,7 @@ export function composeRouteHandler<
   const responseValidationFailureHandler = createResponseValidationFailureHandler({
     instanceHandler: instanceOptions.instanceOnResponseValidationFailure,
     routeHandler: routeOptions.routeOnResponseValidationFailure,
+    mode: instanceOptions.responseValidation ?? 'strict',
   });
 
   const mainHandler = async (ctx: KoriHandlerContext<Env, WithPathParams<Req, Path>, Res>): Promise<KoriResponse> => {
@@ -366,7 +415,7 @@ export function composeRouteHandler<
         if (handlerResult) {
           return handlerResult;
         }
-        // If handler returns void, fall through to return original response
+        // Only in 'log' mode: send the original response
       } else if (hasJsonBody(response)) {
         // Send the validated output so that keys the schema strips (and its
         // transforms) apply to what the client receives.

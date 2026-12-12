@@ -223,6 +223,8 @@ Content type errors return a `415 Unsupported Media Type` response when the requ
 }
 ```
 
+Both bodies follow your [`errorBody`](./error-handling.md#your-own-error-format) formatter if you set one.
+
 ### Custom Error Handlers
 
 You can provide custom error handlers at both the route and instance levels to customize validation error responses.

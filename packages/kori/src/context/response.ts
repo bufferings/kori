@@ -10,6 +10,8 @@ import {
   deleteCookie,
 } from '../http/index.js';
 
+import { buildDefaultErrorBody, type KoriErrorBodyBuilder, type KoriErrorType } from './error-body.js';
+
 /**
  * Options for customizing error responses.
  */
@@ -518,6 +520,8 @@ export function hasJsonBody(res: KoriResponse): boolean {
 type ResState = {
   koriKind: 'kori-response';
 
+  buildErrorBody: KoriErrorBodyBuilder;
+
   statusCode: HttpStatusCode | null;
   headers: Map<string, string[]>;
   bodyKind: 'none' | 'json' | 'text' | 'html' | 'empty' | 'stream';
@@ -616,46 +620,10 @@ function setBodyStreamInternal({ res, body }: BodyConfig<ReadableStream>): void 
   res.bodyValue = body;
 }
 
-/** Error type constants for error responses */
-type ErrorType =
-  | 'BAD_REQUEST'
-  | 'UNAUTHORIZED'
-  | 'FORBIDDEN'
-  | 'NOT_FOUND'
-  | 'METHOD_NOT_ALLOWED'
-  | 'UNSUPPORTED_MEDIA_TYPE'
-  | 'TIMEOUT'
-  | 'INTERNAL_SERVER_ERROR';
-
-/** Structure of error response body */
-type ErrorResponseBodyJson = {
-  error: {
-    type: ErrorType;
-    message: string;
-    [key: string]: unknown;
-  };
-};
-
-function createErrorResponseBodyJson(options: {
-  errorType: ErrorType;
-  message: string;
-  [key: string]: unknown;
-}): ErrorResponseBodyJson {
-  const { errorType, message, ...additionalFields } = options;
-
-  return {
-    error: {
-      type: errorType,
-      message,
-      ...additionalFields,
-    },
-  };
-}
-
 /** Configuration for error response creation */
 type ErrorConfig = {
   res: ResState;
-  errorType: ErrorType;
+  errorType: KoriErrorType;
   defaultMsg: string;
   status: HttpStatusCode;
   options?: ErrorResponseOptions;
@@ -664,15 +632,44 @@ type ErrorConfig = {
 function setErrorInternal({ res, errorType, defaultMsg, status, options = {} }: ErrorConfig): void {
   res.statusCode = status;
   const { message, ...additionalFields } = options;
-  const finalMessage = message ?? defaultMsg;
-  setBodyJsonInternal({
-    res,
-    body: createErrorResponseBodyJson({
-      errorType,
-      message: finalMessage,
-      ...additionalFields,
-    }),
+  // A `type` passed by the caller replaces the default type (as in the default
+  // body); `status` always reflects the status actually sent.
+  const body = res.buildErrorBody({
+    type: errorType,
+    ...additionalFields,
+    message: message ?? defaultMsg,
+    status,
   });
+  setBodyJsonInternal({ res, body });
+}
+
+/**
+ * Discards everything set on a response (status, headers including
+ * set-cookie, and body) so that it can be built again from scratch.
+ *
+ * A stream body that is discarded is cancelled.
+ *
+ * @packageInternal Used to replace a handler's response with an error response
+ *
+ * @param res - Response to reset
+ */
+export function resetKoriResponse(res: KoriResponse): void {
+  const state = res as unknown as ResState;
+  if (state.built) {
+    throw new KoriError('Response cannot be reset after it has been built.', {
+      code: KoriErrorCode.RESPONSE_BUILD_ERROR,
+    });
+  }
+  if (state.bodyKind === 'stream') {
+    const stream = state.bodyValue as ReadableStream;
+    if (!stream.locked) {
+      stream.cancel().catch(() => undefined);
+    }
+  }
+  state.statusCode = null;
+  state.headers = new Map();
+  state.bodyKind = 'none';
+  state.bodyValue = undefined;
 }
 
 function getFinalStatusCode(res: ResState): HttpStatusCode {
@@ -979,12 +976,14 @@ const sharedMethods = {
  *
  * @packageInternal Framework infrastructure for creating response objects
  *
+ * @param options.buildErrorBody - Builds the body of error responses (defaults to `{ error: { type, message, ...extra } }`)
  * @returns New KoriResponse instance
  */
-export function createKoriResponse(): KoriResponse {
+export function createKoriResponse(options?: { buildErrorBody?: KoriErrorBodyBuilder }): KoriResponse {
   const obj = Object.create(sharedMethods) as ResState;
 
   obj.koriKind = 'kori-response';
+  obj.buildErrorBody = options?.buildErrorBody ?? buildDefaultErrorBody;
   obj.statusCode = null;
   obj.headers = new Map();
   obj.bodyKind = 'none';

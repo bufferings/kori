@@ -167,7 +167,7 @@ Invalid request with wrong type:
 
 ## With Response Validation
 
-You can also add response schema validation to catch unexpected responses. By default, validation failures are only logged and the response is still returned:
+You can also add response schema validation to catch unexpected responses. By default, a response that does not match its schema is not sent: Kori logs the failure and answers `500` instead:
 
 ```typescript
 import { createKori } from '@korix/kori';
@@ -217,24 +217,29 @@ Valid response:
 }
 ```
 
-Invalid response (missing age field) is still returned as-is:
+Invalid response (missing age field) is replaced by a 500:
 
 ```bash
 ❯ http POST http://localhost:3000/users name=invalid age:=45
-HTTP/1.1 201 Created
+HTTP/1.1 500 Internal Server Error
 ... (other headers omitted)
 
 {
-    "id": 1,
-    "name": "invalid"
+    "error": {
+        "message": "Response validation failed",
+        "type": "INTERNAL_SERVER_ERROR"
+    }
 }
 ```
 
 Server log output:
 
 ```
-2025-10-15T02:13:34.470Z INFO  [sys:request] Response validation failed {
+2025-10-15T02:13:34.470Z ERROR [sys:request] Response validation failed for POST /users (status 201): body does not match the response schema. Sending 500 instead {
   "type": "response-validation",
+  "method": "POST",
+  "path": "/users",
+  "status": 201,
   "err": {
     "body": {
       "stage": "validation",
@@ -255,6 +260,8 @@ Server log output:
   }
 }
 ```
+
+To log the failure and send the original response instead, set `responseValidation: 'log'` in `createKori()`.
 
 ## And OpenAPI
 
