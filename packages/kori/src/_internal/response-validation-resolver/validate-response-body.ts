@@ -9,6 +9,14 @@ import { type KoriValidatorBase } from '../../validator/index.js';
 const DEFAULT_MEDIA_TYPE = MediaType.APPLICATION_JSON;
 
 /**
+ * Whether the schema entry declares a response without a body: a content entry
+ * whose `content` mapping is empty.
+ */
+function isNoBodyEntry(schemaEntry: KoriSchemaBase | KoriResponseSchemaContentEntryBase): boolean {
+  return !isKoriSchema(schemaEntry) && Object.keys(schemaEntry.content).length === 0;
+}
+
+/**
  * Resolves the specific schema to use for validation from a schema entry,
  * based on the response's Content-Type.
  *
@@ -81,6 +89,11 @@ export async function validateResponseBody({
 
   const responseMediaType = res.getMediaType();
   if (responseMediaType === undefined) {
+    // A content entry with no media types declares a response without a body (e.g. 204)
+    if (isNoBodyEntry(schemaEntry) && res.getBody() === undefined) {
+      return succeed(undefined);
+    }
+
     return fail({
       stage: 'pre-validation',
       type: 'MISSING_CONTENT_TYPE',
