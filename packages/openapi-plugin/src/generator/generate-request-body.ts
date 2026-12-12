@@ -56,7 +56,7 @@ export function generateRequestBody({
 
   if (isKoriSchema(schema.body)) {
     // simple body
-    const schemaObject = convertSchema({ schema: schema.body });
+    const schemaObject = convertSchema({ schema: schema.body, io: 'input' });
     if (!schemaObject) {
       log.warn('Failed to convert body schema', {
         provider: schema.body.provider,
@@ -76,7 +76,7 @@ export function generateRequestBody({
   const content: Record<string, MediaTypeObject> = {};
   for (const [mediaType, bodySchema] of Object.entries(schema.body.content)) {
     const actualSchema = isKoriSchema(bodySchema) ? bodySchema : bodySchema.schema;
-    const schemaObject = convertSchema({ schema: actualSchema });
+    const schemaObject = convertSchema({ schema: actualSchema, io: 'input' });
     if (schemaObject) {
       content[mediaType] = createMediaTypeObject({ schemaObject });
     }
