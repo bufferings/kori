@@ -10,9 +10,10 @@
     "node": ">=22.0.0"
   },
   "bin": {
-    "ks": "./dist/cli.js"
+    "ks": "./bin/ks.js"
   },
   "files": [
+    "bin",
     "dist"
   ],
   "exports": {
