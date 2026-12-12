@@ -63,7 +63,7 @@ With validation configured, the full order for one request is:
 1. `onRequest` hooks
 2. Request validation (on failure, the request validation failure handler responds and the handler does not run)
 3. Route handler
-4. Response validation
+4. Response validation (on failure, the response validation failure handler responds; by default a `500` replaces the handler's response)
 5. `onError` hooks, if any step throws
 6. `defer` callbacks, always
 
@@ -71,15 +71,14 @@ Response validation checks only the response returned by the route handler. Resp
 
 ### Unmatched Routes
 
-A request that matches no route runs no hooks. Kori answers with `onRouteNotFound`, which by default returns a plain-text `404 Not Found`. Pass your own to return, for example, JSON in your API's error format:
+A request that matches no route runs no hooks. Kori answers with `onRouteNotFound`, which by default returns a JSON `404` built like `ctx.res.notFound()`: `{ "error": { "type": "NOT_FOUND", "message": "Not Found" } }`, or the shape your [`errorBody`](./error-handling.md#your-own-error-format) formatter returns. Pass your own `onRouteNotFound` to return something else; it replaces the default and does not use `errorBody`:
 
 ```typescript
 const app = createKori({
-  onRouteNotFound: () =>
-    Response.json(
-      { error: { type: 'NOT_FOUND', message: 'Not Found' } },
-      { status: 404 },
-    ),
+  onRouteNotFound: (req) =>
+    new Response(`No route for ${new URL(req.url).pathname}`, {
+      status: 404,
+    }),
 });
 ```
 

@@ -63,7 +63,7 @@ const app = createKori()
 1. `onRequest`フック
 2. リクエストバリデーション（失敗するとリクエストバリデーション失敗ハンドラーが応答し、ハンドラーは実行されません）
 3. ルートハンドラー
-4. レスポンスバリデーション
+4. レスポンスバリデーション（失敗するとレスポンスバリデーション失敗ハンドラーが応答し、既定ではハンドラーのレスポンスが`500`に置き換わります）
 5. どこかで例外が投げられたら`onError`フック
 6. `defer`コールバック（常に実行）
 
@@ -71,15 +71,14 @@ const app = createKori()
 
 ### マッチしないルート
 
-どのルートにもマッチしないリクエストでは、フックは実行されません。Koriは`onRouteNotFound`で応答し、既定ではプレーンテキストの`404 Not Found`を返します。APIのエラー形式でJSONを返したい場合などは、独自のハンドラーを渡してください。
+どのルートにもマッチしないリクエストでは、フックは実行されません。Koriは`onRouteNotFound`で応答し、既定では`ctx.res.notFound()`と同じJSONの`404`（`{ "error": { "type": "NOT_FOUND", "message": "Not Found" } }`、または[`errorBody`](./error-handling.md#独自のエラー形式)フォーマッターが返す形）を返します。別の応答を返したい場合は独自の`onRouteNotFound`を渡してください。既定の動作を置き換え、`errorBody`は使われません。
 
 ```typescript
 const app = createKori({
-  onRouteNotFound: () =>
-    Response.json(
-      { error: { type: 'NOT_FOUND', message: 'Not Found' } },
-      { status: 404 },
-    ),
+  onRouteNotFound: (req) =>
+    new Response(`No route for ${new URL(req.url).pathname}`, {
+      status: 404,
+    }),
 });
 ```
 

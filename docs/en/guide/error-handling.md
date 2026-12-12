@@ -100,6 +100,55 @@ ctx.res.notFound({
 }
 ```
 
+### Where Built-in Error Responses Come From
+
+Besides the helpers you call yourself, Kori answers with the same kind of error response in these cases:
+
+| Case                                                               | Status | Built like                                                         |
+| ------------------------------------------------------------------ | ------ | ------------------------------------------------------------------ |
+| Request validation failed                                          | 400    | `ctx.res.badRequest({ message: 'Request validation failed' })`     |
+| Request content type missing or not declared in the request schema | 415    | `ctx.res.unsupportedMediaType()`                                   |
+| A handler or hook threw and no `onError` hook returned a response  | 500    | `ctx.res.internalError()`                                          |
+| No route matches the request                                       | 404    | `ctx.res.notFound()`                                               |
+| The response does not match its response schema                    | 500    | `ctx.res.internalError({ message: 'Response validation failed' })` |
+
+Unmatched routes return a JSON 404 such as `{ "error": { "type": "NOT_FOUND", "message": "Not Found" } }`. Pass `onRouteNotFound` to `createKori()` to answer them yourself; it replaces the default completely. See [Response Validation](./response-validation.md#error-handling) for when the response validation 500 is sent.
+
+## Your Own Error Format
+
+If your API has its own error body shape, set `errorBody` once when you create the app. Every built-in error response listed above then uses it, in child instances too:
+
+```typescript
+import { createKori } from '@korix/kori';
+
+const app = createKori({
+  errorBody: ({ type, message, code }) => ({
+    error: { code: code ?? type, message },
+  }),
+});
+
+app.get('/todos/:id', (ctx) =>
+  // { "error": { "code": "TODO_NOT_FOUND", "message": "Todo 1 not found" } }
+  ctx.res.notFound({ code: 'TODO_NOT_FOUND', message: 'Todo 1 not found' }),
+);
+
+// Unmatched route:
+// { "error": { "code": "NOT_FOUND", "message": "Not Found" } }
+```
+
+The formatter receives a `KoriErrorBodyInfo` object:
+
+- `status`: the HTTP status code of the response
+- `type`: the error type, such as `NOT_FOUND`, `BAD_REQUEST`, `UNAUTHORIZED`, or `INTERNAL_SERVER_ERROR` (`KoriErrorType`)
+- `message`: the message passed to the helper, or the default message for the type
+- every other field passed to the helper, such as `code` or `details`
+
+Its return value is sent as the JSON body. The status code and the headers do not change. The types `KoriErrorBodyFormatter`, `KoriErrorBodyInfo`, and `KoriErrorType` are exported from `@korix/kori`.
+
+The formatter must be synchronous and must not fail. If it throws, returns `undefined`, or returns a Promise, Kori logs the problem at error level and sends the default body `{ error: { type, message, ...extra } }` instead, so the request is still answered.
+
+Declare the same shape in your response schemas, so that response validation and the OpenAPI document agree with what the API sends.
+
 ## Global Error Handling
 
 Set up application-wide error handling with the `onError` hook:
@@ -117,3 +166,5 @@ const app = createKori().onError((ctx, error) => {
   return ctx.res.internalError({ message: 'Internal Server Error' });
 });
 ```
+
+If no `onError` hook returns a response, Kori logs the error and answers `500` with `ctx.res.internalError()`, shaped by `errorBody` when you set one.
