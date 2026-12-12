@@ -140,7 +140,7 @@ describe('Route path consistency between matcher and types', () => {
       expectTypeOf<PathParams<typeof path>>().toEqualTypeOf<{ version: string | undefined }>();
     });
 
-    test(':version? - no leading slash (caution: parameter not extracted)', () => {
+    test(':version? - no leading slash', () => {
       const path = ':version?' as const;
 
       const matcher = createHonoRouteMatcher();
@@ -148,10 +148,10 @@ describe('Route path consistency between matcher and types', () => {
       matcher.addRoute({ method: 'GET', path, routeId: id });
       const compiled = matcher.compile();
 
-      // Test with parameter value - matches but parameter NOT extracted (Hono behavior)
+      // Test with parameter value - Hono >= 4.13 extracts the parameter even without a leading slash
       const withValue = compiled({ request: createTestRequest('https://example.com/v1') })!;
       expect(withValue.routeId).toBe(id);
-      expect(withValue.pathParams).toEqual({}); // No leading slash = no parameter extraction
+      expect(withValue.pathParams).toEqual({ version: 'v1' });
 
       expectTypeOf<PathParams<typeof path>>().toEqualTypeOf<{ version: string | undefined }>();
     });
