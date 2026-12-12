@@ -33,16 +33,16 @@ Koriアプリケーションに2つのプラグインを追加：
 
 ```typescript
 import { createKori } from '@korix/kori';
-import {
-  stdSchemaOpenApiPlugin,
-  openApiMeta,
-} from '@korix/std-schema-openapi-plugin';
 import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
 import {
   stdRequestSchema,
   stdResponseSchema,
   enableStdRequestValidation,
 } from '@korix/std-schema-adapter';
+import {
+  stdSchemaOpenApiPlugin,
+  openApiMeta,
+} from '@korix/std-schema-openapi-plugin';
 
 const app = createKori({
   ...enableStdRequestValidation(),
@@ -353,12 +353,12 @@ OpenAPIドキュメントは既存のバリデーションとシームレスに�
 
 ```typescript
 import { createKori } from '@korix/kori';
+import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
+import { stdRequestSchema, stdResponseSchema } from '@korix/std-schema-adapter';
 import {
   stdSchemaOpenApiPlugin,
   openApiMeta,
 } from '@korix/std-schema-openapi-plugin';
-import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
-import { stdRequestSchema, stdResponseSchema } from '@korix/std-schema-adapter';
 import { z } from 'zod';
 
 // requestValidatorまたはresponseValidatorなし

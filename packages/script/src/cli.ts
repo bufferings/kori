@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { lintStaged, syncVersion } from './command/index.js';
+import { checkBarrelInternal, syncVersion } from './command/index.js';
 
 function printUsage(): void {
   console.log('Usage: ks <command>');
@@ -8,7 +8,7 @@ function printUsage(): void {
   console.log(
     '  sync-version [file-path]    Sync version to TypeScript file (path relative to src/, default: version.ts)',
   );
-  console.log('  lint-staged');
+  console.log('  check-barrel-internal       Fail if barrel files export @internal/@packageInternal symbols');
 }
 
 async function main(): Promise<void> {
@@ -21,9 +21,8 @@ async function main(): Promise<void> {
       break;
     }
 
-    case 'lint-staged': {
-      const files = process.argv.slice(3);
-      await lintStaged(files);
+    case 'check-barrel-internal': {
+      checkBarrelInternal();
       break;
     }
 

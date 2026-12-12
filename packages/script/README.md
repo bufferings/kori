@@ -36,36 +36,19 @@ ks sync-version
 ks sync-version version/version.ts
 ```
 
-### `lint-staged`
+### `check-barrel-internal`
 
-Runs ESLint on staged files in parallel, optimized for the Kori monorepo.
+Checks the barrel files (`index.ts`) under `src/` of the current package and fails if they export symbols they must not export:
 
-This command is designed to work with Git hooks (via lefthook) and provides:
+- `@internal` symbols must not be exported from any barrel file.
+- `@packageInternal` symbols must not be exported from the root barrel (`src/index.ts`).
+- The root barrel must not re-export from an `_internal` folder.
 
-- Monorepo-aware linting: Groups staged files by package and runs ESLint with each package's own `eslint.config.js`
-- Parallel execution: Runs ESLint in multiple packages simultaneously based on available CPU cores
-- Efficiency: Each package lints only its relevant files independently
-
-```bash
-ks lint-staged [files...]
-```
-
-Arguments:
-
-- `files...` - List of files to lint (typically provided by lefthook's `{staged_files}`)
-
-Example:
+This replaces the former type-aware ESLint rule `kori/no-barrel-internal`, because Oxlint JS plugins cannot use type information. It uses the TypeScript type checker and the package's `tsconfig.json`.
 
 ```bash
-# Typically called from lefthook
-ks lint-staged src/index.ts packages/kori/src/plugin.ts
-
-# Each package's files are linted separately with its own ESLint config
+ks check-barrel-internal
 ```
-
-Why not use the `lint-staged` npm package?
-
-This custom implementation is specifically optimized for the Kori monorepo structure, where each package has its own ESLint configuration and needs to be linted independently in parallel for better performance.
 
 ## License
 

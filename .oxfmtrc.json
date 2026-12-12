@@ -1,0 +1,26 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 120,
+  "singleQuote": true,
+  "sortPackageJson": false,
+  "overrides": [
+    {
+      "files": ["docs/**/*.md"],
+      "options": {
+        "printWidth": 80
+      }
+    }
+  ],
+  "ignorePatterns": ["dist", "**/pnpm-lock.yaml", "packages/openapi-swagger-ui-plugin/src/assets/"],
+  "sortImports": {
+    "customGroups": [
+      {
+        "groupName": "index-files",
+        "elementNamePattern": ["**/index.js"]
+      }
+    ],
+    "groups": ["builtin", "external", "index-files", "parent", "sibling", "unknown"],
+    "newlinesBetween": true,
+    "ignoreCase": true
+  }
+}

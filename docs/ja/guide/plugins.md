@@ -8,9 +8,9 @@ Koriのプラグインは、アプリケーションの機能を拡張する再�
 
 ```typescript
 import { createKori } from '@korix/kori';
+import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
 import { enableStdRequestValidation } from '@korix/std-schema-adapter';
 import { stdSchemaOpenApiPlugin } from '@korix/std-schema-openapi-plugin';
-import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
 
 const app = createKori({
   ...enableStdRequestValidation(),
@@ -92,6 +92,7 @@ export function loggingPlugin<
 
 ```typescript
 import { createKori } from '@korix/kori';
+
 import { requestIdPlugin, timingPlugin, loggingPlugin } from './my-plugins';
 
 const app = createKori()
@@ -109,6 +110,7 @@ const app = createKori()
 
 ```typescript
 import { createKori } from '@korix/kori';
+
 import { requestIdPlugin } from './my-plugins';
 
 // プラグイン前：ctx.reqはベースKoriRequest型
@@ -136,6 +138,7 @@ app.get('/test', {
 
 ```typescript
 import { createKori } from '@korix/kori';
+
 import { requestIdPlugin, timingPlugin } from './my-plugins';
 
 const app = createKori()
@@ -163,6 +166,7 @@ app.get('/test', {
 
 ```typescript
 import { createKori } from '@korix/kori';
+
 import { requestIdPlugin, timingPlugin } from './my-plugins';
 
 const app2 = createKori();
