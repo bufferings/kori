@@ -328,6 +328,29 @@ stdSchemaOpenApiPlugin({
 });
 ```
 
+### セキュリティ
+
+セキュリティスキームと、全オペレーションに適用する要件を宣言できます。ルートごとに `openApiMeta({ security })` で上書きでき、`[]` にすると認証不要として記述されます。
+
+```typescript
+stdSchemaOpenApiPlugin({
+  info: { title: 'My API', version: '1.0.0' },
+  securitySchemes: {
+    bearerAuth: { type: 'http', scheme: 'bearer' },
+  },
+  security: [{ bearerAuth: [] }],
+});
+
+app.get('/health', {
+  pluginMeta: openApiMeta({ security: [] }),
+  handler: (ctx) => ctx.res.json({ ok: true }),
+});
+```
+
+これは API の記述だけです。認証情報の検証は引き続きハンドラーやフックで行います。
+
+`description` を指定しないレスポンスには、ステータスコードの標準の説明（例: 409 なら `Conflict`）、`4XX` のような範囲指定なら範囲名が入ります。
+
 ### Swagger UIプラグイン
 
 ドキュメントインターフェースを設定：

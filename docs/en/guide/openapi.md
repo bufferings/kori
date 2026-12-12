@@ -328,6 +328,29 @@ stdSchemaOpenApiPlugin({
 });
 ```
 
+### Security
+
+Declare security schemes and the requirements that apply to every operation. A route can override them with `openApiMeta({ security })`; `[]` marks it as public.
+
+```typescript
+stdSchemaOpenApiPlugin({
+  info: { title: 'My API', version: '1.0.0' },
+  securitySchemes: {
+    bearerAuth: { type: 'http', scheme: 'bearer' },
+  },
+  security: [{ bearerAuth: [] }],
+});
+
+app.get('/health', {
+  pluginMeta: openApiMeta({ security: [] }),
+  handler: (ctx) => ctx.res.json({ ok: true }),
+});
+```
+
+This only describes the API. Checking credentials is still up to your handlers or hooks.
+
+Responses without a `description` get the standard reason phrase for their status code (for example `Conflict` for 409) or the range name for `4XX`-style keys.
+
 ### Swagger UI Plugin
 
 Configure the documentation interface:

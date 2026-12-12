@@ -79,6 +79,26 @@ describe('generateResponses', () => {
       });
     });
 
+    test('uses standard descriptions for other status codes and ranges', () => {
+      const result = generateResponses({
+        schema: createTestResponseSchema({
+          responses: {
+            409: createTestSchema(),
+            422: createTestSchema(),
+            '4XX': createTestSchema(),
+            default: createTestSchema(),
+          },
+        }),
+        convertSchema: () => ({ type: 'object' }),
+        log: createLoggerStub(),
+      });
+
+      expect(result?.['409']?.description).toBe('Conflict');
+      expect(result?.['422']?.description).toBe('Unprocessable Content');
+      expect(result?.['4XX']?.description).toBe('Client Error');
+      expect(result?.default?.description).toBe('Response');
+    });
+
     test('skips responses when conversion is not supported', () => {
       const validSchema = createTestSchema();
       const unsupportedSchema = createTestSchema({ provider: 'unknown' });

@@ -61,6 +61,8 @@ export function openApiPlugin<Env extends KoriEnvironment, Req extends KoriReque
     info: options.info,
     servers: options.servers,
     converters: options.converters,
+    securitySchemes: options.securitySchemes,
+    security: options.security,
   });
 
   let cachedDocument: OpenAPIObject | null = null;
