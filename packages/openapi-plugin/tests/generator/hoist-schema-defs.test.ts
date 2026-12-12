@@ -63,31 +63,98 @@ describe('createSchemaDefsRegistry', () => {
     });
   });
 
-  test('rewrites refs between definitions, including renamed ones', () => {
+  test('treats a definition as different when a definition it refers to differs', () => {
     const registry = createSchemaDefsRegistry();
+    const batch = (itemType: string) =>
+      ({
+        $ref: '#/$defs/List',
+        $defs: { List: { type: 'array', items: { $ref: '#/$defs/Item' } }, Item: { type: itemType } },
+      }) as any;
 
+    registry.hoist({ schemaObject: batch('string'), io: 'output', log });
+    const second = registry.hoist({ schemaObject: batch('number'), io: 'output', log });
+
+    expect(second).toEqual({ $ref: '#/components/schemas/ListOutput' });
+    expect(registry.components()).toEqual({
+      List: { type: 'array', items: { $ref: '#/components/schemas/Item' } },
+      Item: { type: 'string' },
+      ListOutput: { type: 'array', items: { $ref: '#/components/schemas/ItemOutput' } },
+      ItemOutput: { type: 'number' },
+    });
+  });
+
+  test('reserves names within one batch so different definitions never share one', () => {
+    const registry = createSchemaDefsRegistry();
     registry.hoist({
-      schemaObject: { $ref: '#/$defs/Item', $defs: { Item: { type: 'string' } } } as any,
+      schemaObject: { $ref: '#/$defs/Todo', $defs: { Todo: { type: 'string' } } } as any,
       io: 'output',
       log,
     });
+
     const result = registry.hoist({
       schemaObject: {
-        $ref: '#/$defs/List',
-        $defs: {
-          List: { type: 'array', items: { $ref: '#/$defs/Item' } },
-          Item: { type: 'number' },
-        },
+        type: 'object',
+        properties: { a: { $ref: '#/$defs/Todo' }, b: { $ref: '#/$defs/TodoInput' } },
+        $defs: { Todo: { type: 'number' }, TodoInput: { type: 'boolean' } },
+      } as any,
+      io: 'input',
+      log,
+    });
+
+    const refs = [(result as any).properties.a.$ref, (result as any).properties.b.$ref];
+    expect(new Set(refs).size).toBe(2);
+    const components = registry.components() ?? {};
+    const name = (ref: string) => ref.replace('#/components/schemas/', '');
+    expect(components[name(refs[0])]).toEqual({ type: 'number' });
+    expect(components[name(refs[1])]).toEqual({ type: 'boolean' });
+  });
+
+  test('keeps the rest of the pointer when rewriting a ref', () => {
+    const registry = createSchemaDefsRegistry();
+    registry.hoist({
+      schemaObject: { $ref: '#/$defs/Foo', $defs: { Foo: { type: 'string' } } } as any,
+      io: 'output',
+      log,
+    });
+
+    const result = registry.hoist({
+      schemaObject: {
+        $ref: '#/$defs/Foo/properties/id',
+        $defs: { Foo: { type: 'object', properties: { id: { type: 'string' } } } },
+      } as any,
+      io: 'input',
+      log,
+    });
+
+    expect(result).toEqual({ $ref: '#/components/schemas/FooInput/properties/id' });
+  });
+
+  test('leaves refs inside literal values unchanged', () => {
+    const registry = createSchemaDefsRegistry();
+
+    const result = registry.hoist({
+      schemaObject: {
+        $ref: '#/$defs/Item',
+        example: { $ref: '#/$defs/Item' },
+        $defs: { Item: { type: 'object', default: { $ref: '#/$defs/Item' } } },
       } as any,
       io: 'output',
       log,
     });
 
-    expect(result).toEqual({ $ref: '#/components/schemas/List' });
-    expect(registry.components()).toEqual({
-      Item: { type: 'string' },
-      List: { type: 'array', items: { $ref: '#/components/schemas/ItemOutput' } },
-      ItemOutput: { type: 'number' },
-    });
+    expect(result).toEqual({ $ref: '#/components/schemas/Item', example: { $ref: '#/$defs/Item' } });
+    expect(registry.components()).toEqual({ Item: { type: 'object', default: { $ref: '#/$defs/Item' } } });
+  });
+
+  test('keeps keys named __proto__', () => {
+    const registry = createSchemaDefsRegistry();
+    const schemaObject = JSON.parse(
+      '{"type":"object","properties":{"__proto__":{"$ref":"#/$defs/__proto__"}},"$defs":{"__proto__":{"type":"string"}}}',
+    );
+
+    const result = registry.hoist({ schemaObject, io: 'output', log }) as any;
+
+    expect(Object.keys(result.properties)).toEqual(['__proto__']);
+    expect(Object.keys(registry.components() ?? {})).toEqual(['__proto__']);
   });
 });
