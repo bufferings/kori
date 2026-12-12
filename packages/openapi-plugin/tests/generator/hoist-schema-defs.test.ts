@@ -83,6 +83,52 @@ describe('createSchemaDefsRegistry', () => {
     });
   });
 
+  test('treats recursive definitions as different when any definition in the cycle differs', () => {
+    const registry = createSchemaDefsRegistry();
+    const make = (nameType: string) =>
+      ({
+        $ref: '#/$defs/A',
+        $defs: {
+          A: { type: 'object', properties: { name: { type: nameType }, b: { $ref: '#/$defs/B' } } },
+          B: { type: 'object', properties: { a: { $ref: '#/$defs/A' } } },
+        },
+      }) as any;
+
+    registry.hoist({ schemaObject: make('string'), io: 'input', log });
+    const second = registry.hoist({ schemaObject: make('number'), io: 'output', log });
+
+    expect(second).toEqual({ $ref: '#/components/schemas/AOutput' });
+    const components = registry.components() ?? {};
+    expect(components.AOutput).toEqual({
+      type: 'object',
+      properties: { name: { type: 'number' }, b: { $ref: '#/components/schemas/BOutput' } },
+    });
+    expect(components.BOutput).toEqual({
+      type: 'object',
+      properties: { a: { $ref: '#/components/schemas/AOutput' } },
+    });
+    expect(components.B).toEqual({ type: 'object', properties: { a: { $ref: '#/components/schemas/A' } } });
+  });
+
+  test('reuses the earlier names of a definition and its dependencies across input and output', () => {
+    const registry = createSchemaDefsRegistry();
+    const make = (listTitle: string) =>
+      ({
+        $ref: '#/$defs/List',
+        $defs: {
+          List: { type: 'array', title: listTitle, items: { $ref: '#/$defs/Item' } },
+          Item: { type: 'string' },
+        },
+      }) as any;
+
+    registry.hoist({ schemaObject: make('first'), io: 'output', log });
+    registry.hoist({ schemaObject: make('second'), io: 'input', log });
+    const third = registry.hoist({ schemaObject: make('second'), io: 'output', log });
+
+    expect(third).toEqual({ $ref: '#/components/schemas/ListInput' });
+    expect(Object.keys(registry.components() ?? {}).sort()).toEqual(['Item', 'List', 'ListInput']);
+  });
+
   test('reserves names within one batch so different definitions never share one', () => {
     const registry = createSchemaDefsRegistry();
     registry.hoist({
