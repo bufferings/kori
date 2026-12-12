@@ -5,6 +5,8 @@ import {
   type OperationObject,
   type PathItemObject,
   type PathsObject,
+  type SecurityRequirementObject,
+  type SecuritySchemeObject,
   type ServerObject,
 } from 'openapi3-ts/oas31';
 
@@ -179,6 +181,8 @@ export type OpenApiDocumentGenerator = ({
  * @param info - OpenAPI info object (title, version, description, etc.)
  * @param servers - Optional array of server objects (defaults to single server at "/")
  * @param converters - Array of schema converters to handle different schema types
+ * @param securitySchemes - Optional security schemes for `components.securitySchemes`
+ * @param security - Optional document-level security requirements
  * @returns Generator function that accepts route definitions and produces OpenAPI document
  *
  * @packageInternal
@@ -187,6 +191,8 @@ export function createOpenApiDocumentGenerator(options: {
   info: InfoObject;
   servers?: ServerObject[];
   converters: SchemaConverter[];
+  securitySchemes?: Record<string, SecuritySchemeObject>;
+  security?: SecurityRequirementObject[];
 }): OpenApiDocumentGenerator {
   const convertSchema = composeConverters(options.converters);
 
@@ -249,12 +255,19 @@ export function createOpenApiDocumentGenerator(options: {
       addOperationToPaths({ paths, path: openApiPath, method: openApiMethod, operation });
     }
 
+    const schemas = defsRegistry.components();
     return {
       openapi: OPENAPI_VERSION,
       info: options.info,
       servers: options.servers ?? [{ url: '/' }],
       paths,
-      ...(defsRegistry.components() && { components: { schemas: defsRegistry.components() } }),
+      ...(options.security && { security: options.security }),
+      ...((schemas ?? options.securitySchemes) && {
+        components: {
+          ...(schemas && { schemas }),
+          ...(options.securitySchemes && { securitySchemes: options.securitySchemes }),
+        },
+      }),
     };
   };
 
