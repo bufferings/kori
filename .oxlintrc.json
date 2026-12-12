@@ -163,7 +163,7 @@
       }
     ],
     "no-unused-vars": [
-      "warn",
+      "error",
       {
         "vars": "all",
         "varsIgnorePattern": "^_",
@@ -226,6 +226,8 @@
     },
     {
       "files": [
+        "packages/eslint-config/**",
+        "packages/example/**",
         "packages/kori/**",
         "packages/nodejs-server/**",
         "packages/openapi-plugin/**",

@@ -28,6 +28,14 @@ function findIndexFiles(dir: string): string[] {
   return result;
 }
 
+function formatDiagnostics(diagnostics: readonly ts.Diagnostic[]): string {
+  return ts.formatDiagnostics(diagnostics, {
+    getCanonicalFileName: (f) => f,
+    getCurrentDirectory: () => process.cwd(),
+    getNewLine: () => '\n',
+  });
+}
+
 function getVisibility(symbol: ts.Symbol): Visibility {
   const tags = symbol.getJsDocTags().map((t) => t.name);
   if (tags.includes('internal')) {
@@ -53,7 +61,13 @@ export function findBarrelViolations(srcDir: string, tsconfigPath: string): Barr
   const indexFiles = findIndexFiles(resolve(srcDir));
 
   const config = ts.readConfigFile(tsconfigPath, (p) => ts.sys.readFile(p));
+  if (config.error) {
+    throw new Error(formatDiagnostics([config.error]));
+  }
   const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, resolve(tsconfigPath, '..'));
+  if (parsed.errors.length > 0) {
+    throw new Error(formatDiagnostics(parsed.errors));
+  }
   const program = ts.createProgram({ rootNames: indexFiles, options: parsed.options });
   const checker = program.getTypeChecker();
 
