@@ -18,7 +18,7 @@ export async function syncVersion(filePath = 'version.ts'): Promise<void> {
       packageJson = JSON.parse(packageJsonContent) as { version?: unknown };
     } catch (parseError) {
       if (parseError instanceof SyntaxError) {
-        throw new Error(`Invalid JSON in package.json: ${parseError.message}`);
+        throw new Error(`Invalid JSON in package.json: ${parseError.message}`, { cause: parseError });
       }
       throw parseError;
     }
@@ -49,7 +49,7 @@ export async function syncVersion(filePath = 'version.ts'): Promise<void> {
     console.log(`Synced version ${version} to src/${filePath}`);
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
-      throw new Error('package.json not found in current directory');
+      throw new Error('package.json not found in current directory', { cause: error });
     }
     throw error;
   }

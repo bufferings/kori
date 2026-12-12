@@ -17,15 +17,15 @@
       "groupName": "devDependencies"
     },
     {
-      "description": "Pin @types/node to Node 20.x",
+      "description": "Pin @types/node to Node 22.x",
       "matchPackageNames": ["@types/node"],
-      "allowedVersions": "<21.0.0"
+      "allowedVersions": "<23.0.0"
     },
     {
-      "description": "Pin Node.js to 20.x in mise.toml",
+      "description": "Pin Node.js to 22.x in mise.toml",
       "matchManagers": ["mise"],
       "matchPackageNames": ["node"],
-      "allowedVersions": "<21.0.0"
+      "allowedVersions": "<23.0.0"
     },
     {
       "description": "TypeScript - manual major updates only",

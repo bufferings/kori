@@ -27,7 +27,7 @@
     "@korix/eslint-config": "workspace:*",
     "@korix/script": "workspace:*",
     "eslint": "catalog:",
-    "prettier": "3.7.4",
+    "prettier": "3.10.2",
     "rimraf": "catalog:",
     "turbo": "2.11.13",
     "vitepress": "1.6.4"

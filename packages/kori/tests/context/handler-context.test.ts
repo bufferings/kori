@@ -103,9 +103,8 @@ describe('KoriHandlerContext contract', () => {
       type AuthUser = { id: string; permissions: string[] };
       type ApiResponse<T> = { data: T; meta: { timestamp: number } };
 
-      const complexCtx = ctx.withReq({ user: { id: 'u1', permissions: ['read', 'write'] } as AuthUser }).withRes({
-        apiSuccess: <T>(data: T): KoriResponse =>
-          ctx.res.json({ data, meta: { timestamp: Date.now() } } as ApiResponse<T>),
+      const complexCtx = ctx.withReq({ user: { id: 'u1', permissions: ['read', 'write'] } }).withRes({
+        apiSuccess: <T>(data: T): KoriResponse => ctx.res.json({ data, meta: { timestamp: Date.now() } }),
       });
 
       expectTypeOf(complexCtx.req.user).toEqualTypeOf<AuthUser>();
