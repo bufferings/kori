@@ -1,4 +1,4 @@
-import { ESLintUtils, TSESTree, type TSESLint } from '@typescript-eslint/utils';
+import { ESLintUtils, TSESTree } from '@typescript-eslint/utils';
 import ts from 'typescript';
 
 const createRule = ESLintUtils.RuleCreator(
@@ -102,17 +102,17 @@ export const noBarrelInternal = createRule({
           }
         }
         if (node.declaration) {
-          const declTs = services.esTreeNodeToTSNodeMap.get(node.declaration as unknown as TSESTree.Node);
+          const declTs = services.esTreeNodeToTSNodeMap.get(node.declaration);
           if (ts.isVariableDeclarationList(declTs)) {
             declTs.declarations.forEach((d) => {
               if (ts.isIdentifier(d.name)) {
-                verifySymbol(node.declaration as TSESTree.Node, d.name);
+                verifySymbol(node.declaration, d.name);
               }
             });
           } else if ('id' in declTs) {
             const id = (declTs as { id: ts.Node }).id;
             if (ts.isIdentifier(id)) {
-              verifySymbol(node.declaration as TSESTree.Node, id);
+              verifySymbol(node.declaration, id);
             }
           }
         }
@@ -128,6 +128,6 @@ export const noBarrelInternal = createRule({
           }
         });
       },
-    } as TSESLint.RuleListener;
+    };
   },
 });

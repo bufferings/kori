@@ -74,9 +74,7 @@ const app = createKori().onStart(async (ctx) => {
   // Setup database, cache, config
   const db = await connectDatabase();
   const cache = await connectRedis();
-  const config = {
-    /* ... */
-  };
+  const config = {/* ... */};
 
   // Schedule shutdown cleanup
   ctx.defer(async (ctx) => {

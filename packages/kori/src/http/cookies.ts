@@ -58,8 +58,7 @@ type SameSiteConstraint =
  * Partitioned cookies require Secure=true at the type level.
  */
 type PartitionedConstraint =
-  | { partitioned?: false | undefined; secure?: boolean }
-  | { partitioned: true; secure: true };
+  { partitioned?: false | undefined; secure?: boolean } | { partitioned: true; secure: true };
 
 /**
  * Configuration options for cookie attributes.

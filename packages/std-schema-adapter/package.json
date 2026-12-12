@@ -12,7 +12,7 @@
   "homepage": "https://github.com/bufferings/kori",
   "bugs": "https://github.com/bufferings/kori/issues",
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.0.0"
   },
   "files": [
     "dist"
@@ -63,12 +63,12 @@
     "@korix/kori": "workspace:*",
     "@standard-schema/spec": "1.1.0",
     "@types/node": "catalog:",
-    "arktype": "^2.1.22",
+    "arktype": "^3.0.4",
     "eslint": "catalog:",
     "rimraf": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
-    "valibot": "^1.4.2",
+    "valibot": "^1.6.0",
     "vitest": "catalog:",
     "zod": "4.6.7"
   }
