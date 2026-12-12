@@ -57,7 +57,7 @@ function generateResponseHeaders({
     return;
   }
 
-  const schemaObject = convertSchema({ schema: headersSchema });
+  const schemaObject = convertSchema({ schema: headersSchema, io: 'output' });
   if (!schemaObject?.properties) {
     if (!schemaObject) {
       log.warn('Failed to convert response headers schema', {
@@ -152,7 +152,7 @@ export function generateResponses({
 
     // Simple entry
     if (isKoriSchema(entry)) {
-      const schemaObject = convertSchema({ schema: entry });
+      const schemaObject = convertSchema({ schema: entry, io: 'output' });
       if (!schemaObject) {
         log.warn('Failed to convert response schema', {
           statusCode,
@@ -173,7 +173,7 @@ export function generateResponses({
     // Content entry
     const content: Record<string, MediaTypeObject> = {};
     for (const [mediaType, bodySchema] of Object.entries(entry.content)) {
-      const schemaObject = convertSchema({ schema: bodySchema });
+      const schemaObject = convertSchema({ schema: bodySchema, io: 'output' });
       if (schemaObject) {
         content[mediaType] = createMediaTypeObject({ schemaObject });
       }

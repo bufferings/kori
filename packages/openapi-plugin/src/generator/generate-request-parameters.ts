@@ -137,7 +137,7 @@ export function generateRequestParameters({
 
   let paramsSchemaObject: SchemaObject | undefined;
   if (schema?.params) {
-    const converted = convertSchema({ schema: schema.params });
+    const converted = convertSchema({ schema: schema.params, io: 'input' });
     if (!converted) {
       log.warn('Failed to convert params schema', {
         provider: schema.params.provider,
@@ -182,7 +182,7 @@ export function generateRequestParameters({
   }
 
   if (schema?.queries) {
-    const queriesSchemaObject = convertSchema({ schema: schema.queries });
+    const queriesSchemaObject = convertSchema({ schema: schema.queries, io: 'input' });
     if (!queriesSchemaObject) {
       log.warn('Failed to convert queries schema', {
         provider: schema.queries.provider,
@@ -197,7 +197,7 @@ export function generateRequestParameters({
   }
 
   if (schema?.headers) {
-    const headersSchemaObject = convertSchema({ schema: schema.headers });
+    const headersSchemaObject = convertSchema({ schema: schema.headers, io: 'input' });
     if (!headersSchemaObject) {
       log.warn('Failed to convert headers schema', {
         provider: schema.headers.provider,
@@ -212,7 +212,7 @@ export function generateRequestParameters({
   }
 
   if (schema?.cookies) {
-    const cookiesSchemaObject = convertSchema({ schema: schema.cookies });
+    const cookiesSchemaObject = convertSchema({ schema: schema.cookies, io: 'input' });
     if (!cookiesSchemaObject) {
       log.warn('Failed to convert cookies schema', {
         provider: schema.cookies.provider,

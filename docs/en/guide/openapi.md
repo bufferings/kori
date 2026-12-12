@@ -228,6 +228,11 @@ app.get('/products/:id', {
 });
 ```
 
+### How Schemas Are Converted
+
+- **Requests describe what the schema accepts; responses describe what it produces.** A field with `.default()` is optional in a request body but always present in a response, and a request schema with `.transform()` documents the type the client sends (for example a string query that you transform to a number).
+- **Named schemas become components.** A schema with an id (for example Zod's `.meta({ id: 'User' })`) is placed in `components.schemas` and referenced with `$ref`. When the request and response sides of one named schema differ, the second one gets a suffix such as `UserInput`.
+
 ## Complete Integration Example
 
 Here's a comprehensive example showing validation and documentation working together:
