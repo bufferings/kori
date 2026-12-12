@@ -1,1 +1,1 @@
-export { lintStaged, syncVersion } from './command/index.js';
+export { checkBarrelInternal, syncVersion } from './command/index.js';

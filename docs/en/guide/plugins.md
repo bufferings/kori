@@ -8,9 +8,9 @@ Apply plugins to your Kori application using the `applyPlugin()` method. This in
 
 ```typescript
 import { createKori } from '@korix/kori';
+import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
 import { enableStdRequestValidation } from '@korix/std-schema-adapter';
 import { stdSchemaOpenApiPlugin } from '@korix/std-schema-openapi-plugin';
-import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
 
 const app = createKori({
   ...enableStdRequestValidation(),
@@ -92,6 +92,7 @@ Plugins are applied in the order they are registered. Each plugin registers its 
 
 ```typescript
 import { createKori } from '@korix/kori';
+
 import { requestIdPlugin, timingPlugin, loggingPlugin } from './my-plugins';
 
 const app = createKori()
@@ -109,6 +110,7 @@ Plugins can add new properties to context (environment, request, response):
 
 ```typescript
 import { createKori } from '@korix/kori';
+
 import { requestIdPlugin } from './my-plugins';
 
 // Before plugin: ctx.req has base KoriRequest type
@@ -136,6 +138,7 @@ When chaining multiple plugins with type extensions, their types are automatical
 
 ```typescript
 import { createKori } from '@korix/kori';
+
 import { requestIdPlugin, timingPlugin } from './my-plugins';
 
 const app = createKori()
@@ -163,6 +166,7 @@ app.get('/test', {
 
 ```typescript
 import { createKori } from '@korix/kori';
+
 import { requestIdPlugin, timingPlugin } from './my-plugins';
 
 const app2 = createKori();

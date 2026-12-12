@@ -9,10 +9,7 @@
     },
     "typecheck": {},
     "lint": {
-      "dependsOn": ["@korix/eslint-config#build"]
-    },
-    "lint:fix": {
-      "dependsOn": ["@korix/eslint-config#build"]
+      "dependsOn": ["@korix/script#build"]
     },
     "build": {
       "dependsOn": ["^build"],
@@ -32,6 +29,14 @@
     "sync:version": {
       "cache": false,
       "dependsOn": ["@korix/script#build"]
+    },
+    "//#oxlint": {
+      "dependsOn": ["@korix/eslint-config#build"],
+      "cache": false
+    },
+    "//#oxlint:fix": {
+      "dependsOn": ["@korix/eslint-config#build"],
+      "cache": false
     }
   }
 }

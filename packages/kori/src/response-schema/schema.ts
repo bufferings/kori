@@ -42,7 +42,8 @@ export type KoriResponseSchemaStatusCode =
  * @template P Provider string
  */
 export type KoriResponseSchemaEntry<P extends string> =
-  KoriSchemaOf<P> | KoriResponseSchemaContentEntry<KoriSchemaOf<P>, Record<string, KoriSchemaOf<P>>>;
+  | KoriSchemaOf<P>
+  | KoriResponseSchemaContentEntry<KoriSchemaOf<P>, Record<string, KoriSchemaOf<P>>>;
 
 /**
  * Schema definition that describes HTTP response structures by status code.
