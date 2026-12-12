@@ -90,7 +90,7 @@ describe('generateResponses', () => {
             404: unsupportedSchema,
           },
         }),
-        convertSchema: ({ schema }) => {
+        convertSchema: ({ schema }): SchemaObject | undefined => {
           if (schema === validSchema) {
             return { type: 'object', properties: { id: { type: 'string' } } };
           }
@@ -142,7 +142,7 @@ describe('generateResponses', () => {
             },
           },
         }),
-        convertSchema: ({ schema }) => {
+        convertSchema: ({ schema }): SchemaObject | undefined => {
           if (schema === bodySchema) {
             return { type: 'object', properties: { id: { type: 'string' } } };
           }
@@ -177,7 +177,7 @@ describe('generateResponses', () => {
             },
           },
         }),
-        convertSchema: ({ schema }) => {
+        convertSchema: ({ schema }): SchemaObject | undefined => {
           if (schema === bodySchema) {
             return { type: 'object', properties: { id: { type: 'string' } } };
           }
@@ -216,7 +216,7 @@ describe('generateResponses', () => {
             },
           },
         }),
-        convertSchema: ({ schema }) => {
+        convertSchema: ({ schema }): SchemaObject | undefined => {
           if (schema === validSchema) {
             return { type: 'object', properties: { id: { type: 'string' } } };
           }
@@ -270,7 +270,7 @@ describe('generateResponses', () => {
             },
           },
         }),
-        convertSchema: ({ schema }) => {
+        convertSchema: ({ schema }): SchemaObject | undefined => {
           if (schema === headersSchema) {
             return {
               type: 'object',
@@ -314,7 +314,7 @@ describe('generateResponses', () => {
             },
           },
         }),
-        convertSchema: ({ schema }) => {
+        convertSchema: ({ schema }): SchemaObject | undefined => {
           if (schema === bodySchema) {
             return { type: 'object', properties: { id: { type: 'string' } } };
           }
@@ -325,7 +325,7 @@ describe('generateResponses', () => {
                 'x-request-id': { type: 'string', description: 'Request ID' },
               },
               required: ['x-request-id'],
-            } as SchemaObject;
+            };
           }
           return undefined;
         },
@@ -366,7 +366,7 @@ describe('generateResponses', () => {
             },
           },
         }),
-        convertSchema: ({ schema }) => {
+        convertSchema: ({ schema }): SchemaObject | undefined => {
           if (schema === bodySchema) {
             return { type: 'object', properties: { id: { type: 'string' } } };
           }
@@ -402,7 +402,7 @@ describe('generateResponses', () => {
             },
           },
         }),
-        convertSchema: ({ schema }) => {
+        convertSchema: ({ schema }): SchemaObject | undefined => {
           if (schema === bodySchema) {
             return { type: 'object' };
           }
@@ -418,7 +418,7 @@ describe('generateResponses', () => {
                   deprecated: true,
                 },
               },
-            } as SchemaObject;
+            };
           }
           return undefined;
         },
@@ -453,7 +453,7 @@ describe('generateResponses', () => {
             404: bodySchema,
           },
         }),
-        convertSchema: ({ schema }) => {
+        convertSchema: ({ schema }): SchemaObject | undefined => {
           if (schema === bodySchema) {
             return { type: 'object', properties: { id: { type: 'string' } } };
           }
@@ -519,7 +519,7 @@ describe('generateResponses', () => {
             },
           },
         }),
-        convertSchema: ({ schema }) => {
+        convertSchema: ({ schema }): SchemaObject | undefined => {
           if (schema === bodySchema) {
             return { type: 'object', properties: { id: { type: 'string' } } };
           }

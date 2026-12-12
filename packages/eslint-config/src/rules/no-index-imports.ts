@@ -96,7 +96,7 @@ export const noIndexImports = createRule({
               suggestion,
             },
             fix(fixer) {
-              return fixer.replaceText(node.source as TSESTree.Literal, `'${suggestion}'`);
+              return fixer.replaceText(node.source, `'${suggestion}'`);
             },
           });
         }

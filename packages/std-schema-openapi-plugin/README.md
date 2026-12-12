@@ -31,11 +31,7 @@ npm install @korix/std-schema-openapi-plugin @korix/openapi-plugin @korix/kori
 import { createKori } from '@korix/kori';
 import { stdSchemaOpenApiPlugin } from '@korix/std-schema-openapi-plugin';
 import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
-import {
-  stdRequestSchema,
-  stdResponseSchema,
-  enableStdRequestAndResponseValidation,
-} from '@korix/std-schema-adapter';
+import { stdRequestSchema, stdResponseSchema, enableStdRequestAndResponseValidation } from '@korix/std-schema-adapter';
 import { z } from 'zod';
 
 const app = createKori({
@@ -118,4 +114,3 @@ app.get('/users', {
 ## License
 
 MIT
-

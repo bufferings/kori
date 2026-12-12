@@ -2,15 +2,15 @@ packages:
   - packages/*
 
 catalog:
-  '@types/node': 20.19.27
-  eslint: 9.39.2
-  rimraf: 6.1.2
-  tsdown: 0.18.3
-  typescript: 5.9.3
-  vitest: 4.1.12
-
-patchedDependencies:
-  '@changesets/assemble-release-plan@6.0.9': patches/@changesets__assemble-release-plan@6.0.9.patch
+  '@types/node': 22.20.7
+  eslint: 10.16.0
+  rimraf: 6.1.4
+  tsdown: 0.23.8
+  typescript: 6.0.3
+  vitest: 5.1.2
 
 # Supply-chain protection: only install versions published at least 7 days ago (minutes)
 minimumReleaseAge: 10080
+
+patchedDependencies:
+  '@changesets/assemble-release-plan@6.0.9': patches/@changesets__assemble-release-plan@6.0.9.patch

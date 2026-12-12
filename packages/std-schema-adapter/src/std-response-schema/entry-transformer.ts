@@ -43,9 +43,9 @@ export type KoriResponseSchemaStdToEntry<E extends KoriStdResponseSchemaEntry> =
 export type KoriResponseSchemaStdToEntries<
   StdResponses extends Partial<Record<KoriResponseSchemaStatusCode, KoriStdResponseSchemaEntry>>,
 > = {
-  [S in keyof StdResponses as StdResponses[S] extends KoriStdResponseSchemaEntry
-    ? S
-    : never]: KoriResponseSchemaStdToEntry<Extract<StdResponses[S], KoriStdResponseSchemaEntry>>;
+  [
+    S in keyof StdResponses as StdResponses[S] extends KoriStdResponseSchemaEntry ? S : never
+  ]: KoriResponseSchemaStdToEntry<Extract<StdResponses[S], KoriStdResponseSchemaEntry>>;
 };
 
 /**

@@ -43,7 +43,10 @@ Define schemas once, get validation and types automatically:
 
 ```typescript
 import { createKori } from '@korix/kori';
-import { stdRequestSchema, enableStdRequestValidation } from '@korix/std-schema-adapter';
+import {
+  stdRequestSchema,
+  enableStdRequestValidation,
+} from '@korix/std-schema-adapter';
 import { z } from 'zod';
 
 const app = createKori({
@@ -71,7 +74,11 @@ With the OpenAPI plugin, your validation schemas become OpenAPI documentation:
 
 ```typescript
 import { createKori } from '@korix/kori';
-import { stdRequestSchema, stdResponseSchema, enableStdRequestAndResponseValidation } from '@korix/std-schema-adapter';
+import {
+  stdRequestSchema,
+  stdResponseSchema,
+  enableStdRequestAndResponseValidation,
+} from '@korix/std-schema-adapter';
 import { stdSchemaOpenApiPlugin } from '@korix/std-schema-openapi-plugin';
 import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
 import { z } from 'zod';
