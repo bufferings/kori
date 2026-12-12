@@ -1,5 +1,6 @@
 import {
   executeHandlerDeferredCallbacks,
+  hasJsonBody,
   isKoriResponse,
   type KoriEnvironment,
   type KoriHandlerContext,
@@ -366,6 +367,10 @@ export function composeRouteHandler<
           return handlerResult;
         }
         // If handler returns void, fall through to return original response
+      } else if (hasJsonBody(response)) {
+        // Send the validated output so that keys the schema strips (and its
+        // transforms) apply to what the client receives.
+        response.json(responseValidationResult.value.body);
       }
     }
 

@@ -163,6 +163,22 @@ describe('generateResponses', () => {
       });
     });
 
+    test('generates a response without content for an entry with an empty content mapping', () => {
+      const result = generateResponses({
+        schema: createTestResponseSchema({
+          responses: {
+            204: { description: 'Deleted', content: {} },
+          },
+        }),
+        convertSchema: (): SchemaObject | undefined => undefined,
+        log: createLoggerStub(),
+      });
+
+      expect(result).toStrictEqual({
+        204: { description: 'Deleted' },
+      });
+    });
+
     test('generates response with multiple content types', () => {
       const bodySchema = createTestSchema();
 
