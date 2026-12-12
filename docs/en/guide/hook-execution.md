@@ -75,7 +75,11 @@ A request that matches no route runs no hooks. Kori answers with `onRouteNotFoun
 
 ```typescript
 const app = createKori({
-  onRouteNotFound: () => Response.json({ error: { type: 'NOT_FOUND', message: 'Not Found' } }, { status: 404 }),
+  onRouteNotFound: () =>
+    Response.json(
+      { error: { type: 'NOT_FOUND', message: 'Not Found' } },
+      { status: 404 },
+    ),
 });
 ```
 
