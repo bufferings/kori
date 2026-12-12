@@ -52,7 +52,7 @@
     "build": "tsdown --tsconfig tsconfig.build.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "sync:version": "ks sync-version version/version.ts && prettier --write src/version/version.ts"
+    "sync:version": "ks sync-version version/version.ts && oxfmt src/version/version.ts"
   },
   "peerDependencies": {
     "@korix/kori": "workspace:*",
