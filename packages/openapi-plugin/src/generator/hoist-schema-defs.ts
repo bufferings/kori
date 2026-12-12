@@ -38,6 +38,7 @@ export function createSchemaDefsRegistry(): SchemaDefsRegistry {
   // Maps keep arbitrary names (including "__proto__") as plain keys.
   const schemas = new Map<string, SchemaObject>();
   const identities = new Map<string, string>();
+  const nameByIdentity = new Map<string, string>();
 
   const hoist: SchemaDefsRegistry['hoist'] = ({ schemaObject, io, log }) => {
     const { $defs: defs, ...rest } = schemaObject as SchemaObject & { $defs?: Record<string, SchemaObject> };
@@ -53,12 +54,20 @@ export function createSchemaDefsRegistry(): SchemaDefsRegistry {
     const finalNames = new Map<string, string>();
     for (const name of localDefs.keys()) {
       const identity = identityOf(name);
+      const known = nameByIdentity.get(identity);
+      if (known !== undefined) {
+        // Same definition and dependencies as before: reuse its component, so
+        // the names of its dependencies stay consistent with it.
+        finalNames.set(name, known);
+        continue;
+      }
       const suffixed = `${name}${io === 'input' ? 'Input' : 'Output'}`;
       for (let i = 0; ; i++) {
         const candidate = i === 0 ? name : i === 1 ? suffixed : `${suffixed}${i}`;
         const existing = identities.get(candidate);
-        if (existing === undefined || existing === identity) {
+        if (existing === undefined) {
           identities.set(candidate, identity);
+          nameByIdentity.set(identity, candidate);
           finalNames.set(name, candidate);
           if (candidate !== name) {
             log.debug('Renamed schema definition to avoid a conflict', { name, finalName: candidate });
@@ -87,35 +96,36 @@ export function createSchemaDefsRegistry(): SchemaDefsRegistry {
 
 /**
  * Returns a function giving each local definition an identity string that
- * includes the definitions it refers to, so that `List` of `Item: string` and
- * `List` of `Item: number` differ. Recursive references use the name.
+ * covers the definition and every definition it can reach, so that `List` of
+ * `Item: string` and `List` of `Item: number` differ, recursive ones included.
  */
 function createIdentityResolver(localDefs: Map<string, SchemaObject>): (name: string) => string {
-  const cache = new Map<string, string>();
+  const directRefs = new Map<string, Set<string>>();
+  for (const [name, definition] of localDefs) {
+    const refs = new Set<string>();
+    replaceLocalRefs(definition, (refName) => {
+      if (localDefs.has(refName)) {
+        refs.add(refName);
+      }
+      return undefined;
+    });
+    directRefs.set(name, refs);
+  }
 
-  const resolve = (name: string, visiting: Set<string>): string => {
-    const cached = cache.get(name);
-    if (cached !== undefined) {
-      return cached;
+  return (name) => {
+    const reachable = new Set<string>([name]);
+    const queue = [name];
+    for (let current = queue.pop(); current !== undefined; current = queue.pop()) {
+      for (const next of directRefs.get(current) ?? []) {
+        if (!reachable.has(next)) {
+          reachable.add(next);
+          queue.push(next);
+        }
+      }
     }
-    if (visiting.has(name)) {
-      return JSON.stringify({ $recursive: name });
-    }
-
-    visiting.add(name);
-    const replaced = replaceLocalRefs(localDefs.get(name), (refName, rest) =>
-      localDefs.has(refName)
-        ? { $resolved: resolve(refName, visiting), $path: rest }
-        : `${DEFS_REF_PREFIX}${encodePointerToken(refName)}${rest}`,
-    );
-    visiting.delete(name);
-
-    const identity = JSON.stringify(replaced);
-    cache.set(name, identity);
-    return identity;
+    const closure = [...reachable].sort().map((n) => [n, localDefs.get(n)]);
+    return JSON.stringify({ root: name, closure });
   };
-
-  return (name) => resolve(name, new Set());
 }
 
 /**
