@@ -8,13 +8,11 @@ pre-commit:
       run: pnpm typecheck
 
     - name: lint
-      run: pnpm ks lint-staged {staged_files}
+      run: pnpm oxlint --type-aware --fix {staged_files}
       glob: '*.{ts,tsx,js}'
-      exclude:
-        - '*.config.js'
       stage_fixed: true
 
     - name: format
-      run: pnpm prettier --write {staged_files}
-      glob: '*.{ts,tsx,js,yml,yaml,json}'
+      run: pnpm oxfmt {staged_files}
+      glob: '*.{ts,tsx,js,yml,yaml,json,md}'
       stage_fixed: true

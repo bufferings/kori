@@ -12,8 +12,8 @@ npm install @korix/openapi-swagger-ui-plugin
 
 ```typescript
 import { createKori } from '@korix/kori';
-import { stdSchemaOpenApiPlugin } from '@korix/std-schema-openapi-plugin';
 import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
+import { stdSchemaOpenApiPlugin } from '@korix/std-schema-openapi-plugin';
 
 const app = createKori()
   .applyPlugin(

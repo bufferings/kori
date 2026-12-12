@@ -44,38 +44,31 @@
         "types": "./dist/index.d.cts",
         "default": "./dist/index.cjs"
       }
+    },
+    "./oxlint-plugin": {
+      "import": {
+        "types": "./dist/oxlint-plugin.d.ts",
+        "default": "./dist/oxlint-plugin.js"
+      }
     }
   },
   "scripts": {
     "clean": "rimraf dist *.tsbuildinfo .turbo .tsup",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint .",
-    "lint:fix": "eslint . --fix",
     "build": "tsdown --tsconfig tsconfig.build.json",
     "test": "vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@eslint/js": "10.0.1",
-    "@typescript-eslint/parser": "8.74.0",
     "@typescript-eslint/types": "8.74.0",
-    "@typescript-eslint/utils": "8.74.0",
-    "eslint-config-prettier": "10.1.9",
-    "eslint-plugin-import-x": "4.19.0",
-    "eslint-plugin-simple-import-sort": "14.0.0",
-    "eslint-plugin-unused-imports": "4.4.1",
-    "typescript-eslint": "8.74.0"
-  },
-  "peerDependencies": {
-    "eslint": "^9.39.0 || ^10.0.0",
-    "typescript": "^5.9.0 || ^6.0.0"
+    "@typescript-eslint/utils": "8.74.0"
   },
   "devDependencies": {
     "@types/eslint": "9.6.1",
-    "@types/eslint-config-prettier": "^10.1.8",
     "@types/node": "catalog:",
+    "@typescript-eslint/parser": "8.74.0",
     "@typescript-eslint/rule-tester": "8.74.0",
-    "eslint": "catalog:",
+    "eslint": "10.16.0",
     "rimraf": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",

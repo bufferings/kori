@@ -31,20 +31,16 @@
   "scripts": {
     "clean": "rimraf dist *.tsbuildinfo .turbo .tsup",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint .",
-    "lint:fix": "eslint . --fix",
+    "lint": "node dist/cli.js check-barrel-internal",
     "build": "tsdown --tsconfig tsconfig.build.json",
     "test": "vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {
-    "execa": "10.2.1",
-    "p-limit": "7.3.3"
+    "typescript": "catalog:"
   },
   "devDependencies": {
-    "@korix/eslint-config": "workspace:*",
     "@types/node": "catalog:",
-    "eslint": "catalog:",
     "rimraf": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
