@@ -181,7 +181,8 @@ export function generateResponses({
 
     const headers = generateResponseHeaders({ headersSchema: entry.headers, convertSchema, log });
 
-    if (Object.keys(content).length === 0 && !headers) {
+    const declaresNoBody = Object.keys(entry.content).length === 0;
+    if (Object.keys(content).length === 0 && !headers && !declaresNoBody) {
       log.warn('Failed to convert all media types for response', {
         statusCode,
         mediaTypes: Object.keys(entry.content),
@@ -191,7 +192,7 @@ export function generateResponses({
 
     responses[statusCode] = {
       description: entry.description ?? getStatusDescription(statusCode),
-      headers,
+      ...(headers && { headers }),
       ...(Object.keys(content).length > 0 && { content }),
     };
   }

@@ -60,6 +60,46 @@ describe('Response validation integration (Zod)', () => {
     expect(body).toEqual({ status: 'ok' });
   });
 
+  test('sends the validated output, so undeclared fields are not leaked', async () => {
+    const app = createKori({
+      ...enableStdResponseValidation(),
+    }).get('/users/:id', {
+      responseSchema: stdResponseSchema({
+        '200': z.object({ id: z.string() }),
+      }),
+      handler: (ctx) => {
+        return ctx.res.json({ id: 'user-123', internalNote: 'secret' });
+      },
+    });
+    const { fetchHandler } = await app.start();
+
+    const response = await fetchHandler(new Request('http://localhost/users/user-123', { method: 'GET' }));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ id: 'user-123' });
+  });
+
+  test('accepts an empty 204 declared with an empty content mapping', async () => {
+    const onResponseValidationFailure = vi.fn();
+    const app = createKori({
+      ...enableStdResponseValidation({ onResponseValidationFailure }),
+    }).delete('/users/:id', {
+      responseSchema: stdResponseSchema({
+        '204': { description: 'Deleted', content: {} },
+      }),
+      handler: (ctx) => {
+        return ctx.res.status(204).empty();
+      },
+    });
+    const { fetchHandler } = await app.start();
+
+    const response = await fetchHandler(new Request('http://localhost/users/user-123', { method: 'DELETE' }));
+
+    expect(response.status).toBe(204);
+    expect(await response.text()).toBe('');
+    expect(onResponseValidationFailure).not.toHaveBeenCalled();
+  });
+
   test('configures response validator correctly', () => {
     const config = enableStdResponseValidation();
 

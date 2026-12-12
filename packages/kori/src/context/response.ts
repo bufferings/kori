@@ -502,6 +502,18 @@ export function isKoriResponse(value: unknown): value is KoriResponse {
   return value !== null && typeof value === 'object' && 'koriKind' in value && value.koriKind === 'kori-response';
 }
 
+/**
+ * Whether the response body was set with `json()`.
+ *
+ * @packageInternal Used by response validation to replace the body with the validated value
+ *
+ * @param res - Response to inspect
+ * @returns True when the body kind is JSON
+ */
+export function hasJsonBody(res: KoriResponse): boolean {
+  return (res as unknown as ResState).bodyKind === 'json';
+}
+
 /** Internal state structure for response object */
 type ResState = {
   koriKind: 'kori-response';
