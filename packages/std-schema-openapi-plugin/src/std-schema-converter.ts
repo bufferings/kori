@@ -1,5 +1,5 @@
 import { type KoriSchemaBase } from '@korix/kori';
-import { type SchemaConverter } from '@korix/openapi-plugin';
+import { type SchemaConverter, type SchemaIo } from '@korix/openapi-plugin';
 import { type StandardJSONSchemaV1 } from '@standard-schema/spec';
 import { type SchemaObject } from 'openapi3-ts/oas31';
 
@@ -24,13 +24,13 @@ export function createStdSchemaConverter(): SchemaConverter {
     canConvert: ({ schema }: { schema: KoriSchemaBase }): boolean => {
       return isStandardJsonSchema(schema.definition);
     },
-    convert: ({ schema }: { schema: KoriSchemaBase }): SchemaObject | undefined => {
+    convert: ({ schema, io = 'output' }: { schema: KoriSchemaBase; io?: SchemaIo }): SchemaObject | undefined => {
       if (!isStandardJsonSchema(schema.definition)) {
         throw new Error('Schema is not a valid Standard JSON Schema');
       }
 
       try {
-        return schema.definition['~standard'].jsonSchema.output({ target: 'draft-2020-12' });
+        return schema.definition['~standard'].jsonSchema[io]({ target: 'draft-2020-12' });
       } catch {
         return;
       }

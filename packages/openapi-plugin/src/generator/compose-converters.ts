@@ -13,10 +13,10 @@ import { type SchemaConverter, type ConvertSchemaFn } from '../schema-converter/
  * @internal
  */
 export function composeConverters(converters: SchemaConverter[]): ConvertSchemaFn {
-  const convert: ConvertSchemaFn = ({ schema }) => {
+  const convert: ConvertSchemaFn = ({ schema, io }) => {
     for (const converter of converters) {
       if (converter.canConvert({ schema })) {
-        return converter.convert({ schema });
+        return converter.convert({ schema, io });
       }
     }
     return undefined;

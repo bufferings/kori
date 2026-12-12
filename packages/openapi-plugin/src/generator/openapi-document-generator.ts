@@ -9,12 +9,13 @@ import {
 } from 'openapi3-ts/oas31';
 
 import { type OpenApiPluginMeta, OpenApiPluginMetaKey } from '../plugin/index.js';
-import { type SchemaConverter } from '../schema-converter/index.js';
+import { type ConvertSchemaFn, type SchemaConverter } from '../schema-converter/index.js';
 
 import { composeConverters } from './compose-converters.js';
 import { generateRequestBody } from './generate-request-body.js';
 import { generateRequestParameters } from './generate-request-parameters.js';
 import { generateResponses } from './generate-response.js';
+import { createSchemaDefsRegistry } from './hoist-schema-defs.js';
 
 const OPENAPI_VERSION = '3.1.0';
 
@@ -191,6 +192,7 @@ export function createOpenApiDocumentGenerator(options: {
 
   const generate: OpenApiDocumentGenerator = ({ routeDefinitions, log }) => {
     const paths: PathsObject = {};
+    const defsRegistry = createSchemaDefsRegistry();
 
     for (const routeDef of routeDefinitions) {
       const metadata = routeDef.pluginMeta?.[OpenApiPluginMetaKey] as OpenApiPluginMeta;
@@ -218,17 +220,30 @@ export function createOpenApiDocumentGenerator(options: {
         continue;
       }
 
+      const convertAndHoist: ConvertSchemaFn = ({ schema, io }) => {
+        const schemaObject = convertSchema({ schema, io });
+        return schemaObject ? defsRegistry.hoist({ schemaObject, io, log: routeLog }) : undefined;
+      };
+
       const operation: OperationObject = {
         operationId: metadata?.operationId ?? generateOperationId({ path: openApiPath, method: openApiMethod }),
         ...metadata,
         parameters: generateRequestParameters({
           path: openApiPath,
           schema: routeDef.requestSchema,
-          convertSchema,
+          convertSchema: convertAndHoist,
           log: routeLog,
         }),
-        requestBody: generateRequestBody({ schema: routeDef.requestSchema, convertSchema, log: routeLog }),
-        responses: generateResponses({ schema: routeDef.responseSchema, convertSchema, log: routeLog }),
+        requestBody: generateRequestBody({
+          schema: routeDef.requestSchema,
+          convertSchema: convertAndHoist,
+          log: routeLog,
+        }),
+        responses: generateResponses({
+          schema: routeDef.responseSchema,
+          convertSchema: convertAndHoist,
+          log: routeLog,
+        }),
       };
 
       addOperationToPaths({ paths, path: openApiPath, method: openApiMethod, operation });
@@ -239,6 +254,7 @@ export function createOpenApiDocumentGenerator(options: {
       info: options.info,
       servers: options.servers ?? [{ url: '/' }],
       paths,
+      ...(defsRegistry.components() && { components: { schemas: defsRegistry.components() } }),
     };
   };
 
