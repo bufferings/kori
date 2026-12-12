@@ -9,6 +9,9 @@ const COMPONENTS_REF_PREFIX = '#/components/schemas/';
 /** Keywords whose values are data, not schemas: refs inside them are left alone. */
 const LITERAL_KEYWORDS = new Set(['const', 'default', 'enum', 'example', 'examples']);
 
+/** Keywords whose value maps arbitrary names (such as property names) to schemas. */
+const NAME_MAP_KEYWORDS = new Set(['properties', 'patternProperties', 'dependentSchemas', '$defs', 'definitions']);
+
 /**
  * Collects JSON Schema `$defs` into OpenAPI `components.schemas`.
  *
@@ -156,7 +159,11 @@ function encodePointerToken(name: string): string {
  * `#/$defs/` with the replacer's result. Values under literal keywords are
  * copied unchanged.
  */
-function replaceLocalRefs(value: unknown, replacer: (name: string, rest: string) => unknown): unknown {
+function replaceLocalRefs(
+  value: unknown,
+  replacer: (name: string, rest: string) => unknown,
+  isNameMap = false,
+): unknown {
   if (Array.isArray(value)) {
     return value.map((item) => replaceLocalRefs(item, replacer));
   }
@@ -166,11 +173,18 @@ function replaceLocalRefs(value: unknown, replacer: (name: string, rest: string)
 
   const entries: [string, unknown][] = [];
   for (const [key, child] of Object.entries(value)) {
+    if (isNameMap) {
+      // Keys here are names (a property may be called "default"); values are schemas.
+      entries.push([key, replaceLocalRefs(child, replacer)]);
+      continue;
+    }
     const parsed = key === '$ref' && typeof child === 'string' ? parseDefsRef(child) : undefined;
     if (parsed) {
       entries.push([key, replacer(parsed.name, parsed.rest)]);
+    } else if (LITERAL_KEYWORDS.has(key)) {
+      entries.push([key, child]);
     } else {
-      entries.push([key, LITERAL_KEYWORDS.has(key) ? child : replaceLocalRefs(child, replacer)]);
+      entries.push([key, replaceLocalRefs(child, replacer, NAME_MAP_KEYWORDS.has(key))]);
     }
   }
   // fromEntries defines own properties, so a key such as "__proto__" is kept.

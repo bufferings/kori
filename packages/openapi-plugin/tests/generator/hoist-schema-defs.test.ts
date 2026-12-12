@@ -192,6 +192,33 @@ describe('createSchemaDefsRegistry', () => {
     expect(registry.components()).toEqual({ Item: { type: 'object', default: { $ref: '#/$defs/Item' } } });
   });
 
+  test('rewrites refs in properties named like literal keywords', () => {
+    const registry = createSchemaDefsRegistry();
+
+    const result = registry.hoist({
+      schemaObject: {
+        type: 'object',
+        properties: {
+          default: { $ref: '#/$defs/Item' },
+          example: { $ref: '#/$defs/Item' },
+          enum: { type: 'array', items: { $ref: '#/$defs/Item' } },
+        },
+        $defs: { Item: { type: 'string' } },
+      } as any,
+      io: 'output',
+      log,
+    });
+
+    expect(result).toEqual({
+      type: 'object',
+      properties: {
+        default: { $ref: '#/components/schemas/Item' },
+        example: { $ref: '#/components/schemas/Item' },
+        enum: { type: 'array', items: { $ref: '#/components/schemas/Item' } },
+      },
+    });
+  });
+
   test('keeps keys named __proto__', () => {
     const registry = createSchemaDefsRegistry();
     const schemaObject = JSON.parse(
