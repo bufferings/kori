@@ -101,7 +101,6 @@ describe('KoriHandlerContext contract', () => {
       const { ctx } = createTestHandlerContext();
 
       type AuthUser = { id: string; permissions: string[] };
-      type ApiResponse<T> = { data: T; meta: { timestamp: number } };
 
       const complexCtx = ctx.withReq({ user: { id: 'u1', permissions: ['read', 'write'] } }).withRes({
         apiSuccess: <T>(data: T): KoriResponse => ctx.res.json({ data, meta: { timestamp: Date.now() } }),

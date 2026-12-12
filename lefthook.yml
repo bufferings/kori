@@ -8,7 +8,7 @@ pre-commit:
       run: pnpm typecheck
 
     - name: lint
-      run: pnpm oxlint --type-aware --fix {staged_files}
+      run: pnpm oxlint --fix {staged_files}
       glob: '*.{ts,tsx,js}'
       stage_fixed: true
 

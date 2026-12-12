@@ -81,4 +81,10 @@ describe('findBarrelViolations', () => {
     write('src/index.ts', "export { x } from './not_internal/x.js';");
     expect(run()).toEqual([]);
   });
+
+  test('fails on an invalid tsconfig instead of passing silently', () => {
+    write('tsconfig.json', JSON.stringify({ extends: './missing-base.json', include: ['src/**/*'] }));
+    write('src/index.ts', 'export {};');
+    expect(() => run()).toThrow(/missing-base\.json/);
+  });
 });
