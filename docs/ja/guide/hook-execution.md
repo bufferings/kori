@@ -58,6 +58,31 @@ const app = createKori()
 
 `onRequest` → ルートハンドラー → `defer`コールバック（逆順）
 
+バリデーションを設定している場合、1リクエストの全体の順序は次のとおりです。
+
+1. `onRequest`フック
+2. リクエストバリデーション（失敗するとリクエストバリデーション失敗ハンドラーが応答し、ハンドラーは実行されません）
+3. ルートハンドラー
+4. レスポンスバリデーション
+5. どこかで例外が投げられたら`onError`フック
+6. `defer`コールバック（常に実行）
+
+レスポンスバリデーションが検証するのは、ルートハンドラーが返したレスポンスだけです。`onRequest`、リクエストバリデーション失敗ハンドラー、`onError`が早期に返したレスポンスは、レスポンススキーマで検証されません。
+
+### マッチしないルート
+
+どのルートにもマッチしないリクエストでは、フックは実行されません。Koriは`onRouteNotFound`で応答し、既定ではプレーンテキストの`404 Not Found`を返します。APIのエラー形式でJSONを返したい場合などは、独自のハンドラーを渡してください。
+
+```typescript
+const app = createKori({
+  onRouteNotFound: () =>
+    Response.json(
+      { error: { type: 'NOT_FOUND', message: 'Not Found' } },
+      { status: 404 },
+    ),
+});
+```
+
 ```typescript
 const app = createKori()
   .onRequest((ctx) => {
