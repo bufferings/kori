@@ -7,7 +7,7 @@
   "author": "mitz (@bufferings)",
   "license": "MIT",
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.0.0"
   },
   "bin": {
     "ks": "./dist/cli.js"
@@ -38,8 +38,8 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "execa": "9.6.1",
-    "p-limit": "7.2.0"
+    "execa": "10.2.1",
+    "p-limit": "7.3.3"
   },
   "devDependencies": {
     "@korix/eslint-config": "workspace:*",

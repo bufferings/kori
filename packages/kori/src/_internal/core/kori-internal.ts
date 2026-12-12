@@ -167,7 +167,7 @@ function createKoriInternal<
     applyPlugin<EnvExt extends object, ReqExt extends object, ResExt extends object>(
       plugin: KoriPlugin<Env, Req, Res, EnvExt, ReqExt, ResExt, ReqV, ResV>,
     ) {
-      return plugin.apply(_kori) as unknown as Kori<Env & EnvExt, Req & ReqExt, Res & ResExt, ReqV, ResV>;
+      return plugin.apply(_kori);
     },
 
     createChild<EnvExt extends object, ReqExt extends object, ResExt extends object>(childOptions?: {

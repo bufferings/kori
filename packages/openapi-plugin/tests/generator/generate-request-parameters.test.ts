@@ -62,7 +62,7 @@ describe('generateRequestParameters', () => {
         schema: createTestRequestSchema({
           params: paramsSchema,
         }),
-        convertSchema: ({ schema }) => {
+        convertSchema: ({ schema }): SchemaObject | undefined => {
           if (schema === paramsSchema) {
             return {
               type: 'object',
@@ -102,7 +102,7 @@ describe('generateRequestParameters', () => {
         schema: createTestRequestSchema({
           params: paramsSchema,
         }),
-        convertSchema: ({ schema }) => {
+        convertSchema: ({ schema }): SchemaObject | undefined => {
           if (schema === paramsSchema) {
             return {
               type: 'object',
@@ -138,7 +138,7 @@ describe('generateRequestParameters', () => {
         schema: createTestRequestSchema({
           queries: queriesSchema,
         }),
-        convertSchema: ({ schema }) => {
+        convertSchema: ({ schema }): SchemaObject | undefined => {
           if (schema === queriesSchema) {
             return {
               type: 'object',
@@ -179,7 +179,7 @@ describe('generateRequestParameters', () => {
         schema: createTestRequestSchema({
           headers: headersSchema,
         }),
-        convertSchema: ({ schema }) => {
+        convertSchema: ({ schema }): SchemaObject | undefined => {
           if (schema === headersSchema) {
             return {
               type: 'object',
@@ -218,7 +218,7 @@ describe('generateRequestParameters', () => {
           queries: queriesSchema,
           headers: headersSchema,
         }),
-        convertSchema: ({ schema }) => {
+        convertSchema: ({ schema }): SchemaObject | undefined => {
           if (schema === paramsSchema) {
             return {
               type: 'object',
@@ -227,7 +227,7 @@ describe('generateRequestParameters', () => {
                 userId: { type: 'string', description: 'User ID' },
               },
               required: ['teamId', 'userId'],
-            } as SchemaObject;
+            };
           }
           if (schema === queriesSchema) {
             return {
@@ -236,7 +236,7 @@ describe('generateRequestParameters', () => {
                 q: { type: 'string', description: 'Search query' },
                 limit: { type: 'number' },
               },
-            } as SchemaObject;
+            };
           }
           if (schema === headersSchema) {
             return {
@@ -245,7 +245,7 @@ describe('generateRequestParameters', () => {
                 'x-api-key': { type: 'string', description: 'API key' },
               },
               required: ['x-api-key'],
-            } as SchemaObject;
+            };
           }
           return undefined;
         },
@@ -272,7 +272,7 @@ describe('generateRequestParameters', () => {
           headers: headersSchema,
           cookies: cookiesSchema,
         }),
-        convertSchema: ({ schema }) => {
+        convertSchema: ({ schema }): SchemaObject | undefined => {
           if (schema === paramsSchema) {
             return {
               type: 'object',
@@ -280,7 +280,7 @@ describe('generateRequestParameters', () => {
                 id: { type: 'string', description: 'User ID' },
               },
               required: ['id'],
-            } as SchemaObject;
+            };
           }
           if (schema === queriesSchema) {
             return {
@@ -288,7 +288,7 @@ describe('generateRequestParameters', () => {
               properties: {
                 q: { type: 'string' },
               },
-            } as SchemaObject;
+            };
           }
           if (schema === headersSchema) {
             return {
@@ -296,7 +296,7 @@ describe('generateRequestParameters', () => {
               properties: {
                 'x-api-key': { type: 'string' },
               },
-            } as SchemaObject;
+            };
           }
           if (schema === cookiesSchema) {
             return {
@@ -306,7 +306,7 @@ describe('generateRequestParameters', () => {
                 theme: { type: 'string' },
               },
               required: ['sessionId'],
-            } as SchemaObject;
+            };
           }
           return undefined;
         },
@@ -397,7 +397,7 @@ describe('generateRequestParameters', () => {
           queries: queriesSchema,
           headers: headersSchema,
         }),
-        convertSchema: ({ schema }) => {
+        convertSchema: ({ schema }): SchemaObject | undefined => {
           if (schema === paramsSchema) {
             return {
               type: 'object',
@@ -405,7 +405,7 @@ describe('generateRequestParameters', () => {
                 id: { type: 'string', description: 'User ID' },
                 version: { type: 'string', example: 'v1' },
               },
-            } as SchemaObject;
+            };
           }
           if (schema === queriesSchema) {
             return {
@@ -414,7 +414,7 @@ describe('generateRequestParameters', () => {
                 q: { type: 'string', examples: ['hello', 'world'] },
                 limit: { type: 'number', deprecated: true },
               },
-            } as SchemaObject;
+            };
           }
           if (schema === headersSchema) {
             return {
@@ -428,7 +428,7 @@ describe('generateRequestParameters', () => {
                   deprecated: true,
                 },
               },
-            } as SchemaObject;
+            };
           }
           return undefined;
         },

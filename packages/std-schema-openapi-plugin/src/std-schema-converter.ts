@@ -30,7 +30,7 @@ export function createStdSchemaConverter(): SchemaConverter {
       }
 
       try {
-        return schema.definition['~standard'].jsonSchema.output({ target: 'draft-2020-12' }) as SchemaObject;
+        return schema.definition['~standard'].jsonSchema.output({ target: 'draft-2020-12' });
       } catch {
         return;
       }

@@ -103,7 +103,7 @@ describe('KoriResponse cookies contract', () => {
       // missing secure
       let caughtError1: unknown;
       try {
-        res.setCookie('__Host-session', 'v', { path: '/' } as any);
+        res.setCookie('__Host-session', 'v', { path: '/' });
       } catch (e) {
         caughtError1 = e;
       }
@@ -119,7 +119,7 @@ describe('KoriResponse cookies contract', () => {
       // wrong path
       let caughtError2: unknown;
       try {
-        res.setCookie('__Host-session', 'v', { secure: true, path: '/admin' } as any);
+        res.setCookie('__Host-session', 'v', { secure: true, path: '/admin' });
       } catch (e) {
         caughtError2 = e;
       }
@@ -135,7 +135,7 @@ describe('KoriResponse cookies contract', () => {
       // domain not allowed
       let caughtError3: unknown;
       try {
-        res.setCookie('__Host-session', 'v', { secure: true, path: '/', domain: 'example.com' } as any);
+        res.setCookie('__Host-session', 'v', { secure: true, path: '/', domain: 'example.com' });
       } catch (e) {
         caughtError3 = e;
       }

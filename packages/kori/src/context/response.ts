@@ -898,7 +898,7 @@ const sharedMethods = {
     }
     this.built = true;
 
-    let body: BodyInit | null = null;
+    let body: BodyInit | null;
     switch (this.bodyKind) {
       case 'json':
         try {

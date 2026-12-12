@@ -12,7 +12,7 @@
   "homepage": "https://github.com/bufferings/kori",
   "bugs": "https://github.com/bufferings/kori/issues",
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.0.0"
   },
   "files": [
     "dist"
@@ -74,6 +74,6 @@
     "vitest": "catalog:"
   },
   "dependencies": {
-    "swagger-ui-dist": "5.31.0"
+    "swagger-ui-dist": "5.36.0"
   }
 }

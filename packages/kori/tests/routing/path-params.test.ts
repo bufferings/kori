@@ -70,7 +70,7 @@ describe('WithPathParams request extension', () => {
   test('param method returns string for required parameters', () => {
     type ExtendedReq = WithPathParams<KoriRequest, '/users/:id'>;
     type ParamMethod = ExtendedReq['param'];
-    const mockParam: ParamMethod = (() => '') as ParamMethod;
+    const mockParam: ParamMethod = () => '';
 
     expectTypeOf(mockParam('id')).toEqualTypeOf<string>();
   });
@@ -78,7 +78,7 @@ describe('WithPathParams request extension', () => {
   test('param method returns string | undefined for optional parameters', () => {
     type ExtendedReq = WithPathParams<KoriRequest, '/api/:version?'>;
     type ParamMethod = ExtendedReq['param'];
-    const mockParam: ParamMethod = (() => '') as ParamMethod;
+    const mockParam: ParamMethod = () => '';
 
     expectTypeOf(mockParam('version')).toEqualTypeOf<string | undefined>();
   });
@@ -86,7 +86,7 @@ describe('WithPathParams request extension', () => {
   test('param method returns string | undefined for unknown parameters', () => {
     type ExtendedReq = WithPathParams<KoriRequest, '/users/:id'>;
     type ParamMethod = ExtendedReq['param'];
-    const mockParam: ParamMethod = (() => '') as ParamMethod;
+    const mockParam: ParamMethod = () => '';
 
     expectTypeOf(mockParam('unknownParam')).toEqualTypeOf<string | undefined>();
   });
