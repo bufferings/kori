@@ -84,6 +84,8 @@ app.get('/users/:id', {
 
 > Note: Response validation only checks your data at runtime. TypeScript won't catch mismatches between `ctx.res.json()` and your schema—those are detected after your handler completes.
 
+When validation succeeds for a JSON body, Kori sends the validated output, not the object your handler passed to `ctx.res.json()`. Fields that the schema strips (for example, keys not declared in a Zod `z.object`) are not sent, and schema transforms apply to the response.
+
 ## Response Schema Patterns
 
 ### Status Code Matching
@@ -133,6 +135,23 @@ app.get('/data', {
   }),
   handler: (ctx) => {
     // Handler logic
+  },
+});
+```
+
+### Responses Without a Body
+
+Declare a response that has no body (such as `204 No Content`) with an empty `content` mapping. An empty response then passes validation, and a response with a body fails it:
+
+```typescript
+app.delete('/users/:id', {
+  responseSchema: stdResponseSchema({
+    '204': { description: 'User deleted', content: {} },
+    '404': ErrorSchema,
+  }),
+  handler: (ctx) => {
+    // Delete logic
+    return ctx.res.status(204).empty();
   },
 });
 ```
