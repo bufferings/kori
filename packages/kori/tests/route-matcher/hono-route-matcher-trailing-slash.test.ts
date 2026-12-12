@@ -170,7 +170,7 @@ describe('HonoRouteMatcher trailing slash behavior', () => {
       });
     });
 
-    describe('pattern ":version?" - no leading slash (caution: unexpected behavior)', () => {
+    describe('pattern ":version?" - no leading slash', () => {
       let compiled: KoriCompiledRouteMatcher;
       let id: symbol;
 
@@ -181,10 +181,10 @@ describe('HonoRouteMatcher trailing slash behavior', () => {
         compiled = matcher.compile();
       });
 
-      test('matches "/v1" - caution: matches but parameter not extracted', () => {
+      test('matches "/v1" and extracts parameter', () => {
         const match = compiled({ request: createRequest('https://example.com/v1', 'GET') });
         expect(match?.routeId).toBe(id);
-        expect(match?.pathParams).toEqual({});
+        expect(match?.pathParams).toEqual({ version: 'v1' });
       });
 
       test('does not match "/v1/"', () => {
