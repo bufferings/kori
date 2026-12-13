@@ -5,14 +5,21 @@ import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 
 import {
+  type AddEnv,
+  type AddReq,
   type Ctx,
   createKori,
+  type Declares,
   defineKoriPlugin,
+  type ErrorCtx,
   type KoriCan,
   type KoriValidator,
-  type Over,
+  type ResponseCtx,
+  type StartCtx,
   withResponses,
 } from '../src/index.js';
+
+import { type Over } from '../src/types.js';
 
 type User = { id: string };
 type Equal<X, Y> = (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2 ? true : false;
@@ -216,10 +223,34 @@ function stepStatuses() {
   app.onRequest(requireUser).onRequest(log);
 }
 
+// Steps written apart from the chain, annotated with the exported ctx and return types (these types also name them in
+// emitted declarations).
+function standaloneSteps() {
+  const ErrorBody = z.object({ error: z.string() });
+  const connect = (ctx: StartCtx<object>): AddEnv<{ db: string }> => ctx.withEnv({ db: 'main' });
+  const addUser = (ctx: Ctx<{ db: string }, object>): AddReq<{ user: User }> =>
+    ctx.withReq({ user: { id: ctx.env.db } });
+  const guard: ((ctx: Ctx<object, { user: User }>) => Response | undefined) & Declares<{ '401': typeof ErrorBody }> =
+    withResponses((ctx: Ctx<object, { user: User }>) => (ctx.req.user.id ? undefined : ctx.res.unauthorized()), {
+      '401': ErrorBody,
+    });
+  const tag = (ctx: ResponseCtx<{ db: string }, { user: User }>, response: Response) =>
+    ctx.res.withHeaders(response, { 'x-user': ctx.req.user.id });
+  const report = (ctx: ErrorCtx<{ db: string }, { user: User }>, error: unknown) => {
+    ctx.log().error('failed', { user: ctx.req.user.id, error: String(error) });
+  };
+  const app = createKori().onStart(connect).onRequest(addUser).onResponse(tag).onError(report).onRequest(guard);
+  app.get('/me', (ctx) => ctx.res.reply(401, { error: ctx.env.db + ctx.req.user.id }));
+  // @ts-expect-error a step annotated for a db env does not fit a chain without one
+  createKori().onRequest(addUser);
+}
+
 describe('type checks', () => {
   test('are compiled by pnpm typecheck', () => {
     expect(
-      [stepReturns, requirements, keys, routes, options, statuses, stepStatuses].every((f) => typeof f === 'function'),
+      [stepReturns, requirements, keys, routes, options, statuses, stepStatuses, standaloneSteps].every(
+        (f) => typeof f === 'function',
+      ),
     ).toBe(true);
   });
 });

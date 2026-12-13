@@ -10,11 +10,9 @@ import ts from 'typescript';
  * - `core`: the core package and its code-line cap.
  * - `total`: packages counted together and their combined cap.
  * - `noNodeImports`: packages whose source must not import `node:*` modules.
- * - `enforce`: when false, caps are reported but do not fail. `node:` imports always fail.
  * - `exclude`: files or directories (relative to `packages/`) not counted, such as generated data modules.
  */
 export type SizeLimits = {
-  enforce: boolean;
   core: { package: string; max: number };
   total: { packages: string[]; max: number };
   noNodeImports: string[];
@@ -29,7 +27,6 @@ export type SizeReport = {
   core: PackageSize & { max: number; over: boolean };
   total: { packages: PackageSize[]; lines: number; max: number; over: boolean };
   nodeImports: NodeImport[];
-  enforce: boolean;
   ok: boolean;
 };
 
@@ -228,18 +225,17 @@ export function checkSizeReport(rootDir: string, limits: SizeLimits = readSizeLi
 
   const coreOver = core.lines > limits.core.max;
   const totalOver = totalLines > limits.total.max;
-  const ok = nodeImports.length === 0 && (!limits.enforce || (!coreOver && !totalOver));
+  const ok = nodeImports.length === 0 && !coreOver && !totalOver;
   return {
     core: { ...core, max: limits.core.max, over: coreOver },
     total: { packages, lines: totalLines, max: limits.total.max, over: totalOver },
     nodeImports,
-    enforce: limits.enforce,
     ok,
   };
 }
 
 export function formatSizeReport(report: SizeReport): string {
-  const mark = (over: boolean): string => (over ? (report.enforce ? 'FAIL' : 'over (not enforced)') : 'ok');
+  const mark = (over: boolean): string => (over ? 'FAIL' : 'ok');
   const out: string[] = [];
   out.push(
     `Core @korix/${report.core.package}: ${report.core.lines} / ${report.core.max} code lines  ${mark(report.core.over)}`,
@@ -256,13 +252,10 @@ export function formatSizeReport(report: SizeReport): string {
   } else {
     out.push('Node built-in imports: none');
   }
-  if (!report.enforce) {
-    out.push('Line caps are reported only (size-limits.json "enforce": false).');
-  }
   return out.join('\n');
 }
 
-/** CLI entry: report sizes, fail on `node:` imports, and fail on caps when enforced. */
+/** CLI entry: report sizes, and fail on `node:` imports or a line count over a cap. */
 export function checkSize(rootDir: string = findRepoRoot(process.cwd())): void {
   const report = checkSizeReport(rootDir);
   console.log(formatSizeReport(report));

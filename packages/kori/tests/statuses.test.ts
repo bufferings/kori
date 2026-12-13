@@ -1,5 +1,5 @@
-// PR 4: statuses declared by withResponses steps are enforced like the route's responseSchema, and ctx.can.fail.
-// Amendment 1: the status check only on routes with their own responseSchema; bodies of declared statuses everywhere.
+// Statuses declared by withResponses steps are enforced like the route's responseSchema, and ctx.can.fail.
+// The status check runs only on routes with their own responseSchema; bodies of declared statuses everywhere.
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 
@@ -112,8 +112,8 @@ describe('declared statuses: route and steps', () => {
   });
 });
 
-// Amendment 1: a guard must not break the routes below it that document nothing.
-describe('routes without their own responseSchema (Amendment 1)', () => {
+// A guard must not break the routes below it that document nothing.
+describe('routes without their own responseSchema', () => {
   const build = (mode: Mode, logger = quiet()) => {
     const a = app(mode, logger);
     const group = a.onRequest(guard());

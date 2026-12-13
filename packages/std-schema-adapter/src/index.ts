@@ -1,1 +1,1 @@
-export { type StdSchemaIssue, stdSchemaValidator } from './std-schema-validator.js';
+export { stdSchemaValidator } from './std-schema-validator.js';

@@ -1,7 +1,7 @@
 import { type KoriValidationIssue, type KoriValidationResult, type KoriValidator } from '@korix/kori';
 
 /** A Standard Schema v1 issue: a path segment is a key, or an object holding one. */
-export type StdSchemaIssue = {
+type StdSchemaIssue = {
   readonly message: string;
   readonly path?: readonly (PropertyKey | { readonly key: PropertyKey })[] | undefined;
 };

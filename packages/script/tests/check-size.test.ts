@@ -71,12 +71,11 @@ describe('checkSizeReport', () => {
     writeFileSync(full, content);
   };
   const lines = (n: number): string => Array.from({ length: n }, (_, i) => `export const v${i} = ${i};`).join('\n');
-  const limits = (enforce: boolean): SizeLimits => ({
-    enforce,
+  const limits: SizeLimits = {
     core: { package: 'core', max: 1000 },
     total: { packages: ['core', 'extra'], max: 1500 },
     noNodeImports: ['core'],
-  });
+  };
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'size-'));
@@ -90,34 +89,27 @@ describe('checkSizeReport', () => {
   });
 
   test('passes at the cap and leaves tests out', () => {
-    const report = checkSizeReport(dir, limits(true));
+    const report = checkSizeReport(dir, limits);
     expect(report.core.lines).toBe(1000);
     expect(report.total.lines).toBe(1400);
     expect(report.ok).toBe(true);
   });
 
-  test('fails one line over the core cap when enforced', () => {
+  test('fails one line over the core cap', () => {
     write('packages/core/src/more.ts', lines(1));
-    const report = checkSizeReport(dir, limits(true));
+    const report = checkSizeReport(dir, limits);
     expect(report.core.over).toBe(true);
     expect(report.ok).toBe(false);
   });
 
-  test('reports but passes over the cap when not enforced', () => {
-    write('packages/core/src/more.ts', lines(1));
-    const report = checkSizeReport(dir, limits(false));
-    expect(report.core.over).toBe(true);
-    expect(report.ok).toBe(true);
-  });
-
-  test('fails over the total cap when enforced', () => {
+  test('fails over the total cap', () => {
     write('packages/extra/src/more.ts', lines(101));
-    expect(checkSizeReport(dir, limits(true)).ok).toBe(false);
+    expect(checkSizeReport(dir, limits).ok).toBe(false);
   });
 
-  test('fails on a node: import in core even when caps are not enforced', () => {
+  test('fails on a node: import in core', () => {
     write('packages/core/src/server.ts', "import { createServer } from 'node:http';\n");
-    const report = checkSizeReport(dir, limits(false));
+    const report = checkSizeReport(dir, limits);
     expect(report.nodeImports).toEqual([{ file: 'packages/core/src/server.ts', line: 1, specifier: 'node:http' }]);
     expect(report.ok).toBe(false);
   });
@@ -126,17 +118,17 @@ describe('checkSizeReport', () => {
     write('packages/extra/src/generated/data.ts', lines(200));
     write('packages/extra/src/generated-not/data.ts', lines(3));
     write('packages/extra/src/one.ts', lines(5));
-    const report = checkSizeReport(dir, { ...limits(true), exclude: ['extra/src/generated', 'extra/src/one.ts'] });
+    const report = checkSizeReport(dir, { ...limits, exclude: ['extra/src/generated', 'extra/src/one.ts'] });
     expect(report.total.packages[1]).toEqual({ package: 'extra', files: 2, lines: 403 });
     expect(report.ok).toBe(true);
   });
 
   test('allows node: imports outside the listed packages', () => {
     write('packages/extra/src/server.ts', "import { createServer } from 'node:http';\n");
-    expect(checkSizeReport(dir, limits(true)).ok).toBe(true);
+    expect(checkSizeReport(dir, limits).ok).toBe(true);
   });
   test('refuses an exclude entry under the core package', () => {
-    expect(() => checkSizeReport(dir, { ...limits(true), exclude: ['core/src/gen'] })).toThrow(/may not name the core/);
-    expect(() => checkSizeReport(dir, { ...limits(true), exclude: ['core'] })).toThrow(/may not name the core/);
+    expect(() => checkSizeReport(dir, { ...limits, exclude: ['core/src/gen'] })).toThrow(/may not name the core/);
+    expect(() => checkSizeReport(dir, { ...limits, exclude: ['core'] })).toThrow(/may not name the core/);
   });
 });
