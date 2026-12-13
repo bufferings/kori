@@ -7,6 +7,9 @@ import { pathToFileURL } from 'node:url';
 /** @param {string} root repository root holding a built checkout */
 export async function createApps(root) {
   const { createKori } = await import(pathToFileURL(join(root, 'packages/kori/dist/index.js')).href);
+  const { stdSchemaValidator } = await import(
+    pathToFileURL(join(root, 'packages/std-schema-adapter/dist/index.js')).href
+  );
   const require = createRequire(join(root, 'packages/kori/package.json'));
   const zod = await import(pathToFileURL(require.resolve('zod')).href);
   const z = zod.z ?? zod.default;
@@ -14,7 +17,7 @@ export async function createApps(root) {
   const hello = createKori().get('/hello', (ctx) => ctx.res.text('Hello'));
 
   const user = z.object({ name: z.string().min(1), age: z.number().int() });
-  const post = createKori().post('/users', {
+  const post = createKori({ validator: stdSchemaValidator() }).post('/users', {
     requestSchema: { body: user },
     responseSchema: { 201: user.extend({ id: z.string() }) },
     handler: (ctx) => ctx.res.reply(201, { id: 'u1', ...ctx.req.validatedBody() }),

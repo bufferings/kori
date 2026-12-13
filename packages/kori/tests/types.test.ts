@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 
-import { type Ctx, createKori, defineKoriPlugin } from '../src/index.js';
+import { type Ctx, createKori, defineKoriPlugin, type KoriValidator } from '../src/index.js';
 
 type User = { id: string };
 declare const flag: boolean;
@@ -79,8 +79,16 @@ function routes() {
   });
 }
 
+function options(validator: KoriValidator) {
+  createKori({ validator, responseValidation: 'log' });
+  // @ts-expect-error responseValidation is 'strict' | 'log' | 'off'
+  createKori({ responseValidation: 'warn' });
+  // @ts-expect-error a validator answers a Promise of { ok, value } or { ok: false, issues }
+  createKori({ validator: { validate: (_s: unknown, value: unknown) => Promise.resolve({ value }) } });
+}
+
 describe('type checks', () => {
   test('are compiled by pnpm typecheck', () => {
-    expect([stepReturns, requirements, keys, routes].every((f) => typeof f === 'function')).toBe(true);
+    expect([stepReturns, requirements, keys, routes, options].every((f) => typeof f === 'function')).toBe(true);
   });
 });

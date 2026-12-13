@@ -12,9 +12,10 @@ export function gen60() {
   })`,
   ).join('\n');
   return `import { createKori } from '@korix/kori';
+import { stdSchemaValidator } from '@korix/std-schema-adapter';
 import { z } from 'zod';
 
-export const app = createKori()
+export const app = createKori({ validator: stdSchemaValidator() })
 ${routes};
 `;
 }
