@@ -19,6 +19,8 @@ and oxlint ignores it. Rebuilt so far (scripts and lint back on, still private):
 - `@korix/std-schema-openapi-plugin` (PR 5: `stdSchemaConverter()` and `stdSchemaOpenApi()`, Standard JSON Schema)
 - `@korix/openapi-swagger-ui-plugin` (PR 6: `swaggerUi({ path?, openApiPath?, title? })`, bundled swagger-ui-dist assets;
   its routes set `meta.openapi: false`, which `openApi()` leaves out)
+- `@korix/nodejs-server` (PR 7: `serve(app, { port?, hostname?, signals?, onListen? })` over @hono/node-server with
+  graceful `close()`, and `alsLogging()` for `createKori({ logger, wrapRequest })`)
 
 `@korix/example`, `@korix/script` and `@korix/eslint-config` were private before the rewrite and stay private.
 

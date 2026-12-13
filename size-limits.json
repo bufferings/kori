@@ -10,7 +10,8 @@
       "std-schema-adapter",
       "openapi-plugin",
       "std-schema-openapi-plugin",
-      "openapi-swagger-ui-plugin"
+      "openapi-swagger-ui-plugin",
+      "nodejs-server"
     ],
     "max": 2500
   },

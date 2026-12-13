@@ -48,11 +48,11 @@
   },
   "scripts": {
     "clean": "rimraf dist *.tsbuildinfo .turbo .tsup",
-    "typecheck": "echo 'typecheck: rewrite pending (PLAN-Zprime PR 7), skipped'",
-    "lint": "echo 'lint: rewrite pending (PLAN-Zprime PR 7), skipped'",
-    "build": "echo 'build: rewrite pending (PLAN-Zprime PR 7), skipped'",
-    "test": "echo 'test: rewrite pending (PLAN-Zprime PR 7), skipped'",
-    "test:watch": "echo 'test:watch: rewrite pending (PLAN-Zprime PR 7), skipped'"
+    "typecheck": "tsc --noEmit",
+    "lint": "ks check-barrel-internal",
+    "build": "tsdown --tsconfig tsconfig.build.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@hono/node-server": "1.19.19"
