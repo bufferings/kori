@@ -54,6 +54,18 @@ describe('C4 semantics', () => {
     expect(await res.json()).toEqual({ a: 1 });
   });
 
+  test('a reply whose schema output differs only in key order is sent as is', async () => {
+    const app = createKori({ validator: testValidator, logger: quiet() });
+    app.get('/order', {
+      responseSchema: { '200': z.object({ a: z.number(), b: z.object({ c: z.array(z.string()) }) }) },
+      handler: (ctx) => ctx.res.reply(200, { b: { c: ['x'] }, a: 1 }, { 'x-kept': 'yes' }),
+    });
+    const server = await app.ready();
+    const res = await server.fetch(req('/order'));
+    expect(res.headers.get('x-kept')).toBe('yes');
+    expect(await res.text()).toBe('{"b":{"c":["x"]},"a":1}');
+  });
+
   test('close() waits for a pending defer', async () => {
     const log: string[] = [];
     const app = createKori({ validator: testValidator, logger: quiet() });
