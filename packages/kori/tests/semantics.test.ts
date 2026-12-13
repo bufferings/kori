@@ -1,4 +1,4 @@
-// Port of exp 012 check-C4 semantics.ts: the body is read once and shared; stripped response keys; close waits.
+// Request and response semantics: the body is read once and shared; stripped response keys; close waits.
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 
@@ -6,7 +6,7 @@ import { createKori } from '../src/index.js';
 
 import { post, quiet, req, testValidator } from './test-utils.js';
 
-describe('C4 semantics', () => {
+describe('request and response semantics', () => {
   test('bodyJson twice and bodyText share one read', async () => {
     const app = createKori({ validator: testValidator, logger: quiet() });
     app.post('/b', async (ctx) =>

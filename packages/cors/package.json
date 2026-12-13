@@ -1,17 +1,23 @@
 {
   "name": "@korix/cors",
   "version": "0.4.0",
-  "private": true,
-  "description": "CORS for Kori framework (private during the rewrite; see REWRITE.md)",
+  "description": "CORS for Kori framework",
   "type": "module",
   "author": "mitz (@bufferings)",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/bufferings/kori"
+    "url": "https://github.com/bufferings/kori",
+    "directory": "packages/cors"
   },
   "homepage": "https://github.com/bufferings/kori",
   "bugs": "https://github.com/bufferings/kori/issues",
+  "keywords": [
+    "kori",
+    "cors",
+    "middleware",
+    "web-standards"
+  ],
   "engines": {
     "node": ">=22.0.0"
   },

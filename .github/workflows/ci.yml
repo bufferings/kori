@@ -53,8 +53,8 @@ jobs:
         if: matrix.node-version == '22'
         run: pnpm docs:build
 
-  # Guards for the rewrite. Compares this checkout with a pinned baseline:
-  # main before the rewrite. Line caps are reported only until size-limits.json sets "enforce": true.
+  # Size, performance and type-check cost guards. Bench and type-check cost compare this checkout with a pinned
+  # baseline (Kori 0.4, main at b63085c). Code-line caps and the no-`node:` rule come from size-limits.json.
   guards:
     runs-on: ubuntu-latest
     timeout-minutes: 20

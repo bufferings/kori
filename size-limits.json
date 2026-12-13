@@ -1,5 +1,4 @@
 {
-  "enforce": true,
   "core": {
     "package": "kori",
     "max": 1000

@@ -1,4 +1,4 @@
-// Type-check fixtures written against the baseline Kori API (main at b63085c). Frozen, like apps-baseline.mjs.
+// Type-check fixtures written against the baseline Kori API (Kori 0.4, main at b63085c). Frozen, like apps-baseline.mjs.
 // Each fixture is a source text; `@korix/*` and `zod` resolve to the checkout under test.
 
 /** 60 routes, each with a zod request and response schema, in one chain. */

@@ -1,4 +1,4 @@
-// Bench apps written against the baseline Kori API (main at b63085c, before the rewrite).
+// Bench apps written against the baseline Kori API (Kori 0.4, main at b63085c).
 // Frozen: do not change this file when Kori's API changes. Change apps.mjs instead.
 import { createRequire } from 'node:module';
 import { join } from 'node:path';

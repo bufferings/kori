@@ -1,17 +1,26 @@
 {
   "name": "@korix/kori",
   "version": "0.4.0",
-  "private": true,
   "type": "module",
-  "description": "A modern TypeScript web framework (private during the rewrite; see REWRITE.md)",
+  "description": "A modern TypeScript web framework",
   "author": "mitz (@bufferings)",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/bufferings/kori"
+    "url": "https://github.com/bufferings/kori",
+    "directory": "packages/kori"
   },
   "homepage": "https://github.com/bufferings/kori",
   "bugs": "https://github.com/bufferings/kori/issues",
+  "keywords": [
+    "kori",
+    "web-framework",
+    "typescript",
+    "http",
+    "router",
+    "fetch",
+    "web-standards"
+  ],
   "engines": {
     "node": ">=22.0.0"
   },

@@ -1,17 +1,23 @@
 {
   "name": "@korix/openapi-swagger-ui-plugin",
   "version": "0.4.0",
-  "private": true,
-  "description": "Swagger UI plugin for OpenAPI documentation in Kori framework (private during the rewrite; see REWRITE.md)",
+  "description": "Swagger UI plugin for OpenAPI documentation in Kori framework",
   "type": "module",
   "author": "mitz (@bufferings)",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/bufferings/kori"
+    "url": "https://github.com/bufferings/kori",
+    "directory": "packages/openapi-swagger-ui-plugin"
   },
   "homepage": "https://github.com/bufferings/kori",
   "bugs": "https://github.com/bufferings/kori/issues",
+  "keywords": [
+    "kori",
+    "openapi",
+    "swagger-ui",
+    "api-documentation"
+  ],
   "engines": {
     "node": ">=22.0.0"
   },

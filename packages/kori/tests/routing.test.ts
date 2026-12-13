@@ -1,4 +1,4 @@
-// The C1 smoke list: Hono router behaviour (regex and optional params, trailing slash, HEAD, first-wins),
+// Hono router behaviour (regex and optional params, trailing slash, HEAD, first-wins),
 // bad path encoding, and the errors option.
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
