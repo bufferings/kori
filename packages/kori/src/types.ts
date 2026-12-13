@@ -194,6 +194,8 @@ export type RouteInfo = {
   readonly requestHooks: readonly AnyFunction[];
   /** Statuses its onRequest steps declare with withResponses() (for OpenAPI). */
   readonly stepResponses: Readonly<Record<string, StandardSchema>>;
+  /** The route definition's `meta`, unchanged (`{}` when absent). */
+  readonly meta: Readonly<Record<string, unknown>>;
 };
 
 export type Handler<E, R, Pp, S = {}> = (ctx: Ctx<E, R, Pp, S>) => MaybePromise<Response>;
@@ -210,6 +212,8 @@ export type RouteDef<E, R, Pp, B, Q, Ps, RS extends Statuses = {}, S = {}> = {
    * step-declared statuses are checked. A thrown HttpError is never checked.
    */
   responseSchema?: RS;
+  /** Free-form data for tools such as OpenAPI (`meta.openapi`). Core never reads it; see RouteInfo.meta. */
+  meta?: Readonly<Record<string, unknown>>;
   handler: (ctx: Ctx<E, R & Validated<B, Q, Ps>, Pp, Over<S, RS>>) => MaybePromise<Response>;
 };
 type ErrorFn<E, R, Pp> = (ctx: ErrorCtx<E, R, Pp>, error: unknown) => MaybePromise<Response | void>;

@@ -15,6 +15,8 @@ and oxlint ignores it. Rebuilt so far (scripts and lint back on, still private):
 
 - `@korix/kori` (PR 2)
 - `@korix/std-schema-adapter` (PR 3: `stdSchemaValidator()` for `createKori({ validator })`)
+- `@korix/openapi-plugin` (PR 5: `openApi({ info, converter })`, the OpenAPI 3.1 document from `routes()`)
+- `@korix/std-schema-openapi-plugin` (PR 5: `stdSchemaConverter()` and `stdSchemaOpenApi()`, Standard JSON Schema)
 
 `@korix/example`, `@korix/script` and `@korix/eslint-config` were private before the rewrite and stay private.
 
