@@ -1,4 +1,4 @@
-// Lets node run the TypeScript sources (with --experimental-transform-types): `./x.js` resolves to `./x.ts`.
+// Lets node run the TypeScript sources (with type stripping): `./x.js` resolves to `./x.ts`.
 import { registerHooks } from 'node:module';
 
 registerHooks({

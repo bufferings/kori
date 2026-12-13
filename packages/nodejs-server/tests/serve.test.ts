@@ -190,12 +190,17 @@ describe('serve()', () => {
     await new Promise((r) => taken.close(r));
   });
 
+  // Node 22.6+ needs a flag to run .ts on older 22.x; Node 26 strips types by default and rejects the old flags.
+  const stripTypes = process.allowedNodeEnvironmentFlags.has('--experimental-strip-types')
+    ? ['--experimental-strip-types']
+    : [];
+
   test('SIGTERM in a child process: the in-flight request finishes, the app closes, the process exits 0', async () => {
     const fixture = fileURLToPath(new URL('./fixtures/server.ts', import.meta.url));
     const hooks = fileURLToPath(new URL('./fixtures/ts-hooks.ts', import.meta.url));
     const child = spawn(
       process.execPath,
-      ['--conditions=development', '--experimental-transform-types', '--no-warnings', '--import', hooks, fixture],
+      ['--conditions=development', ...stripTypes, '--no-warnings', '--import', hooks, fixture],
       {
         stdio: ['ignore', 'pipe', 'pipe'],
       },

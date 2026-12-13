@@ -6,12 +6,14 @@ export class KoriError extends Error {
 /** Throw anywhere in a request. Unless an onError answers first, becomes `{ error: message, ...details }` with this status. */
 export class HttpError extends Error {
   override name = 'HttpError';
-  constructor(
-    readonly status: number,
-    message: string,
-    readonly details?: Record<string, unknown>,
-  ) {
+  readonly status: number;
+  readonly details?: Record<string, unknown>;
+  constructor(status: number, message: string, details?: Record<string, unknown>) {
     super(message);
+    this.status = status;
+    if (details !== undefined) {
+      this.details = details;
+    }
   }
 }
 

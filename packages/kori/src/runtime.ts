@@ -417,8 +417,10 @@ const headless = (isHead: boolean, r: Response) =>
 
 // ctx.can.fail(status, body?) throws a CanFail; the step or handler that threw it answers its response.
 class CanFail extends Error {
-  constructor(readonly response: Response) {
+  readonly response: Response;
+  constructor(response: Response) {
     super(`can.fail(${response.status})`);
+    this.response = response;
   }
 }
 const CAN = {
