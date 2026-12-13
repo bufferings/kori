@@ -36,7 +36,14 @@ const BUILT_INS = 'raw url method path pathTemplate param params query queries h
 const RESERVED = new Set(`${BUILT_INS} validatedBody validatedQuery validatedParams`.split(' '));
 const EMPTY = Object.freeze({});
 const DONE: Promise<unknown> = Promise.resolve(); // shared 'after' when a request registered no defers
-const parseJson = (t: string): unknown => JSON.parse(t);
+/** Malformed JSON is a 400 (validation error on 'body'), from bodyJson() and body validation alike. */
+const parseJson = (t: string): unknown => {
+  try {
+    return JSON.parse(t);
+  } catch {
+    throw new KoriValidationError('body', [{ message: 'Body is not valid JSON' }]);
+  }
+};
 const none = () => undefined;
 const PATHNAME = /^[^:]+:\/\/[^/?#]*([^?#]+)?/; // a Request's url is already normalised
 /** application/json or any type/subtype+json, parameters allowed. */
@@ -285,10 +292,7 @@ async function handle(raw: Request, rt: Runtime): Promise<{ response: Response; 
       req.validatedQuery = await validate(schema.query, q, 'query');
     }
     if (schema?.body) {
-      const invalid = (e: unknown) => {
-        throw e instanceof HttpError ? e : new KoriValidationError('body', [{ message: 'Body is not valid JSON' }]);
-      };
-      const json = await bodyJson().catch(invalid);
+      const json = await bodyJson();
       req.validatedBody = await validate(schema.body, json, 'body');
     }
     const out = await handler(ctxAt(route.env));
