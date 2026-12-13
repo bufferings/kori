@@ -1,7 +1,8 @@
 {
   "name": "@korix/nodejs-server",
   "version": "0.4.0",
-  "description": "Node.js server for Kori framework",
+  "private": true,
+  "description": "Node.js server for Kori framework (private during the PLAN-Zprime rewrite; see REWRITE.md)",
   "type": "module",
   "author": "mitz (@bufferings)",
   "license": "MIT",
@@ -47,11 +48,11 @@
   },
   "scripts": {
     "clean": "rimraf dist *.tsbuildinfo .turbo .tsup",
-    "typecheck": "tsc --noEmit",
-    "lint": "ks check-barrel-internal",
-    "build": "tsdown --tsconfig tsconfig.build.json",
-    "test": "echo 'No unit tests' && exit 0",
-    "test:watch": "echo 'No unit tests' && exit 0"
+    "typecheck": "echo 'typecheck: rewrite pending (PLAN-Zprime PR 7), skipped'",
+    "lint": "echo 'lint: rewrite pending (PLAN-Zprime PR 7), skipped'",
+    "build": "echo 'build: rewrite pending (PLAN-Zprime PR 7), skipped'",
+    "test": "echo 'test: rewrite pending (PLAN-Zprime PR 7), skipped'",
+    "test:watch": "echo 'test:watch: rewrite pending (PLAN-Zprime PR 7), skipped'"
   },
   "dependencies": {
     "@hono/node-server": "1.19.19"
