@@ -72,7 +72,8 @@ const RESPONSES = Symbol('kori.responses');
 type Declared = { [RESPONSES]?: Record<string, StandardSchema> };
 /**
  * Declares the statuses a step can answer with: on every route that runs it they are typed (`ctx.res.reply`,
- * `ctx.can.fail`) and checked like its responseSchema (which wins on a clash). Returns the same function.
+ * `ctx.can.fail`) and their bodies checked like its responseSchema (which wins on a clash). Only a route with its own
+ * responseSchema rejects a status nobody declares. Returns the same function.
  */
 // eslint-disable-next-line typescript/no-empty-object-type -- `{}`: nothing known (a step written on its own)
 export function withResponses<D extends Statuses, E = {}, R = {}, P = {}, S = {}, T = unknown>(
@@ -98,8 +99,15 @@ const lineage = (n: Node): { node: Node; op: StepOp }[] => {
   return out;
 };
 
-/** declared: the statuses its responses are checked against (none: not checked). */
-type Compiled = { rec: RouteRec; chain: { op: StepOp; env: object }[]; env: object; declared?: Statuses };
+/** declared: statuses whose bodies are checked (none: nothing checked); any: no own responseSchema, so an
+ * undeclared status passes unchecked (a guard step must not break a route that documents nothing). */
+type Compiled = {
+  rec: RouteRec;
+  chain: { op: StepOp; env: object }[];
+  env: object;
+  declared?: Statuses;
+  any?: boolean;
+};
 type Runtime = { router: SmartRouter<Compiled>; log: LoggerFactory; options: KoriOptions; notFound?: Compiled };
 
 /** Runs `fns` newest first; continues past errors (logged as `what`) and returns them. */
@@ -188,7 +196,7 @@ export async function startApp(root: Root): Promise<KoriServer> {
     const declared = { ...info?.stepResponses, ...info?.responseSchema };
     return {
       ...{ rec, chain: chain.map((l) => ({ op: l.op, env: envAt(l.node) })), env: envAt(rec.node) },
-      ...(!off && Object.keys(declared).length && { declared }),
+      ...(!off && Object.keys(declared).length && { declared, any: !info?.responseSchema }),
     };
   };
   // Hono's SmartRouter (RegExpRouter, falls back to TrieRouter). Registration order wins.
@@ -309,7 +317,7 @@ async function handle(raw: Request, rt: Runtime): Promise<{ response: Response; 
   // A step's or the handler's Response is checked against the route's declared statuses (if it has any).
   const where = () => `${route.rec.method} ${route.rec.path}`;
   const checked = (r: Response) =>
-    route.declared ? checkResponse(r, route.declared, { where: where(), isHead, rt, log: getLog }) : r;
+    route.declared ? checkResponse(r, route.declared, { where: where(), isHead, rt, log: getLog, any: route.any }) : r;
 
   // After every step: validate (params, query, body), then the handler.
   const endpoint = async (): Promise<Response> => {
@@ -431,9 +439,9 @@ const failed = (fn: StepOp['fn'], ctx: object): unknown => {
 
 // Runtime response check. reply() remembers its body so it need not be re-parsed.
 const REPLIED = new WeakMap<Response, unknown>();
-type Check = { where: string; isHead: boolean; rt: Runtime; log: () => Logger };
-// Status always; the body only when it is JSON. No body is checked as `undefined` (fails a schema that needs one),
-// except on statuses that never carry one and for HEAD. 'strict': a mismatch throws (500), a valid body is sent as the
+type Check = { where: string; isHead: boolean; rt: Runtime; log: () => Logger; any?: boolean | undefined };
+// Status (c.any: an undeclared status passes unchecked); the body only when it is JSON. No body is checked as
+// `undefined` (fails a schema that needs one), except on statuses that never carry one and for HEAD. 'strict': a mismatch throws (500), a valid body is sent as the
 // schema output. 'log': a mismatch is logged, and the handler's response is always sent unchanged.
 async function checkResponse(out: Response, rs: Record<string, StandardSchema>, c: Check): Promise<Response> {
   const strict = c.rt.options.responseValidation !== 'log';
@@ -447,7 +455,7 @@ async function checkResponse(out: Response, rs: Record<string, StandardSchema>, 
   };
   const schema = rs[String(out.status)];
   if (!schema) {
-    return fail(` answered ${out.status}, which neither its responseSchema nor its steps declare`);
+    return c.any ? out : fail(` answered ${out.status}, which neither its responseSchema nor its steps declare`);
   }
   const bodiless = out.body === null;
   if (bodiless ? c.isHead || [204, 205, 304].includes(out.status) : !isJson(out.headers.get('content-type'))) {

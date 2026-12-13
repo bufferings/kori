@@ -1,4 +1,5 @@
 // PR 4: statuses declared by withResponses steps are enforced like the route's responseSchema, and ctx.can.fail.
+// Amendment 1: the status check only on routes with their own responseSchema; bodies of declared statuses everywhere.
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 
@@ -42,10 +43,14 @@ describe('declared statuses: route and steps', () => {
     expect((await get(a, '/x', user))[0]).toBe(500);
   });
 
-  test('a route with only step statuses checks its handler too: an undeclared 200 is an error', async () => {
+  test('a route with its own responseSchema: an undeclared status is an error, a step status is allowed', async () => {
     const a = app();
-    a.onRequest(guard()).get('/x', (ctx) => ctx.res.json({ ok: true }));
+    a.onRequest(guard()).get('/x', {
+      responseSchema: { '200': z.string() },
+      handler: (ctx) => ctx.res.json({ ok: true }, 202),
+    });
     expect((await get(a, '/x', user))[0]).toBe(500);
+    expect(await get(a, '/x')).toEqual([401, '{"error":"no user"}']);
   });
 
   test('a route with no declared statuses at all checks nothing (steps and handler)', async () => {
@@ -90,6 +95,50 @@ describe('declared statuses: route and steps', () => {
   });
 });
 
+// Amendment 1: a guard must not break the routes below it that document nothing.
+describe('routes without their own responseSchema (Amendment 1)', () => {
+  const build = (mode: Mode, logger = quiet()) => {
+    const a = app(mode, logger);
+    const group = a.onRequest(guard());
+    group.get('/plain', (ctx) => ctx.res.json({ anything: [1, 2] }));
+    group.get('/teapot', (ctx) => ctx.res.json({ tea: true }, 418));
+    group.get('/bad-401', (ctx) => ctx.res.json({ error: 1 }, 401));
+    group.get('/documented', { responseSchema: { '200': z.string() }, handler: (c) => c.res.json({ no: 1 }, 418) });
+    return a;
+  };
+
+  test('a guarded route without responseSchema answers its normal 200 (and other statuses) unchecked', async () => {
+    const mem = memoryLogger();
+    for (const mode of ['strict', 'log'] as const) {
+      const a = build(mode, mem.factory);
+      expect(await get(a, '/plain', user)).toEqual([200, '{"anything":[1,2]}']);
+      expect(await get(a, '/teapot', user)).toEqual([418, '{"tea":true}']);
+    }
+    expect(errorsOf(mem.lines)).toEqual([]);
+  });
+
+  test("the guard's declared 401 is still body-checked there, from the step and from the handler", async () => {
+    const a = build('strict');
+    expect(await get(a, '/plain')).toEqual([401, '{"error":"no user"}']);
+    expect((await get(a, '/bad-401', user))[0]).toBe(500);
+    const b = app();
+    b.onRequest(guard({ error: 1 })).get('/plain', (ctx) => ctx.res.json({ ok: true }));
+    expect((await get(b, '/plain'))[0]).toBe(500);
+    expect(await get(b, '/plain', user)).toEqual([200, '{"ok":true}']);
+  });
+
+  test('a sibling route with its own responseSchema still rejects an undeclared status', async () => {
+    expect((await get(build('strict'), '/documented', user))[0]).toBe(500);
+  });
+
+  test('applies through a plugin too: routes after applyPlugin(auth) without responseSchema answer 200', async () => {
+    const a = app();
+    a.applyPlugin(defineKoriPlugin('auth').onRequest(guard())).get('/x', (ctx) => ctx.res.text('hi'));
+    expect(await get(a, '/x', user)).toEqual([200, 'hi']);
+    expect(await get(a, '/x')).toEqual([401, '{"error":"no user"}']);
+  });
+});
+
 describe('a Response returned by a step is checked', () => {
   const build = (mode: Mode, logger = quiet()) => {
     const a = app(mode, logger);
@@ -98,7 +147,7 @@ describe('a Response returned by a step is checked', () => {
     a.onRequest(guard({ error: 1, extra: true })).get('/bad-body', (c) => c.res.reply(401, { error: '' }));
     a.onRequest(guard())
       .onRequest(undeclared)
-      .get('/undeclared', (c) => c.res.reply(401, { error: '' }));
+      .get('/undeclared', { responseSchema: { '200': z.string() }, handler: (c) => c.res.reply(200, 'y') });
     a.onRequest(guard({ error: 'x', extra: true })).get('/strip', (c) => c.res.reply(401, { error: '' }));
     return a;
   };

@@ -186,7 +186,8 @@ export type RouteDef<E, R, Pp, B, Q, Ps, RS extends Statuses = {}, S = {}> = {
   requestSchema?: { body?: B; query?: Q; params?: Ps };
   /**
    * Per status; adds to (and overrides) the statuses its steps declare. Types `ctx.res.reply` and `ctx.can.fail`;
-   * checked at runtime unless responseValidation is 'off'.
+   * checked at runtime unless responseValidation is 'off'. With it, a status declared by neither it nor a step is an
+   * error; without it, only bodies of step-declared statuses are checked.
    */
   responseSchema?: RS;
   handler: (ctx: Ctx<E, R & Validated<B, Q, Ps>, Pp, Over<S, RS>>) => MaybePromise<Response>;
@@ -248,7 +249,7 @@ export type Kori<E, R, P extends string = '', S = {}> = {
   ): Kori<E & EnvOut<T>, R, P, S>;
   /**
    * Adds a step for routes registered on the returned value. `this` is unchanged. A step wrapped by
-   * withResponses() adds its statuses to the routes below it (typed and checked like their responseSchema).
+   * withResponses() adds its statuses to the routes below it (typed, bodies checked like their responseSchema).
    */
   onRequest<T extends StepRet, D = {}>(
     fn: ((ctx: Ctx<E, R, PathParams<P>, S>) => T & StepCheck<T, R>) & Declares<D>,
