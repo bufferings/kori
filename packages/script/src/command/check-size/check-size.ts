@@ -1,4 +1,5 @@
 import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { builtinModules } from 'node:module';
 import { join, relative, resolve } from 'node:path';
 
 import ts from 'typescript';
@@ -78,13 +79,14 @@ export function countCodeLines(text: string): number {
   const lines = new Set<number>();
   const braces: ('brace' | 'template')[] = [];
   let previous: ts.SyntaxKind | undefined;
+  let previousText = '';
 
   for (let kind = scanner.scan(); kind !== ts.SyntaxKind.EndOfFileToken; kind = scanner.scan()) {
     if (kind === ts.SyntaxKind.CloseBraceToken && braces.pop() === 'template') {
       kind = scanner.reScanTemplateToken(false);
     } else if (
       (kind === ts.SyntaxKind.SlashToken || kind === ts.SyntaxKind.SlashEqualsToken) &&
-      !endsExpression(previous)
+      !endsExpression(previous, previousText)
     ) {
       kind = scanner.reScanSlashToken();
     }
@@ -101,14 +103,33 @@ export function countCodeLines(text: string): number {
       lines.add(line);
     }
     previous = kind;
+    previousText = scanner.getTokenText();
   }
   return lines.size;
 }
 
-function endsExpression(kind: ts.SyntaxKind | undefined): boolean {
+/** Keywords after which a `/` starts a regular expression, not a division. */
+const REGEX_AFTER_KEYWORD = new Set([
+  'return',
+  'typeof',
+  'case',
+  'do',
+  'else',
+  'in',
+  'instanceof',
+  'new',
+  'delete',
+  'void',
+  'throw',
+  'yield',
+  'await',
+  'of',
+]);
+
+function endsExpression(kind: ts.SyntaxKind | undefined, text: string): boolean {
   switch (kind) {
-    case ts.SyntaxKind.Identifier:
-    case ts.SyntaxKind.PrivateIdentifier:
+    case undefined:
+      return false;
     case ts.SyntaxKind.NumericLiteral:
     case ts.SyntaxKind.BigIntLiteral:
     case ts.SyntaxKind.StringLiteral:
@@ -118,20 +139,26 @@ function endsExpression(kind: ts.SyntaxKind | undefined): boolean {
     case ts.SyntaxKind.CloseParenToken:
     case ts.SyntaxKind.CloseBracketToken:
     case ts.SyntaxKind.CloseBraceToken:
-    case ts.SyntaxKind.ThisKeyword:
-    case ts.SyntaxKind.SuperKeyword:
-    case ts.SyntaxKind.TrueKeyword:
-    case ts.SyntaxKind.FalseKeyword:
-    case ts.SyntaxKind.NullKeyword:
     case ts.SyntaxKind.PlusPlusToken:
     case ts.SyntaxKind.MinusMinusToken:
+    case ts.SyntaxKind.PrivateIdentifier:
       return true;
     default:
-      return false;
+      // Identifiers and keywords used as names (`type`, `string`, `get`, `this`, ...) end an expression.
+      return /^[A-Za-z_$][\w$]*$/.test(text) && !REGEX_AFTER_KEYWORD.has(text);
   }
 }
 
-/** Find `node:*` module specifiers in import/export/require statements. */
+const NODE_BUILTINS = new Set(builtinModules);
+
+/** `node:*`, or a bare Node built-in such as `fs` or `fs/promises`. */
+function isNodeBuiltin(specifier: string): boolean {
+  return (
+    specifier.startsWith('node:') || NODE_BUILTINS.has(specifier) || NODE_BUILTINS.has(specifier.split('/')[0] ?? '')
+  );
+}
+
+/** Find Node built-in module specifiers in import/export/require statements. */
 export function findNodeImports(text: string): { line: number; specifier: string }[] {
   const source = ts.createSourceFile('x.ts', text, ts.ScriptTarget.Latest, false);
   const found: { line: number; specifier: string }[] = [];
@@ -148,8 +175,10 @@ export function findNodeImports(text: string): { line: number; specifier: string
       specifier = node.arguments[0];
     } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
       specifier = node.argument.literal;
+    } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
+      specifier = node.moduleReference.expression;
     }
-    if (specifier && ts.isStringLiteralLike(specifier) && specifier.text.startsWith('node:')) {
+    if (specifier && ts.isStringLiteralLike(specifier) && isNodeBuiltin(specifier.text)) {
       found.push({
         line: source.getLineAndCharacterOfPosition(specifier.getStart(source)).line + 1,
         specifier: specifier.text,
@@ -209,12 +238,12 @@ export function formatSizeReport(report: SizeReport): string {
     out.push(`  @korix/${p.package}: ${p.lines} lines in ${p.files} files`);
   }
   if (report.nodeImports.length > 0) {
-    out.push('node: imports (not allowed):');
+    out.push('Node built-in imports (not allowed):');
     for (const n of report.nodeImports) {
       out.push(`  ${n.file}:${n.line} ${n.specifier}`);
     }
   } else {
-    out.push('node: imports: none');
+    out.push('Node built-in imports: none');
   }
   if (!report.enforce) {
     out.push('Line caps are reported only (size-limits.json "enforce": false).');

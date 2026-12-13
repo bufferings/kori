@@ -87,10 +87,23 @@ async function main(args) {
   const current = await import(pathToFileURL(join(here, 'types.mjs')).href);
   const rows = [];
   for (const fixture of ['gen60', 'chain40']) {
-    const b = check(args.baseline, baseline[fixture](), args.runs);
-    const c = check(args.current, current[fixture](), args.runs);
+    // Alternate which side runs first so neither always gets the warm cache.
+    const first = rows.length % 2 === 0 ? 'baseline' : 'current';
+    let b;
+    let c;
+    if (first === 'baseline') {
+      b = check(args.baseline, baseline[fixture](), args.runs);
+      c = check(args.current, current[fixture](), args.runs);
+    } else {
+      c = check(args.current, current[fixture](), args.runs);
+      b = check(args.baseline, baseline[fixture](), args.runs);
+    }
     const ratio = c.check / b.check;
-    const failed = c.errors !== '' || (fixture === 'gen60' && ratio > MAX_RATIO);
+    const failed =
+      c.errors !== '' ||
+      !Number.isFinite(c.check) ||
+      !Number.isFinite(b.check) ||
+      (fixture === 'gen60' && !(ratio <= MAX_RATIO));
     rows.push({ fixture, b, c, ratio, status: failed ? 'FAIL' : 'ok' });
     if (b.errors) {
       console.log(`baseline ${fixture} errors (reported only):\n${b.errors}`);

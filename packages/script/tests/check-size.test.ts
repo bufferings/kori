@@ -23,6 +23,16 @@ describe('countCodeLines', () => {
     const text = ["const url = 'http://x';", 'const re = /\\/\\*/;', "const s = '/* no */';"].join('\n');
     expect(countCodeLines(text)).toBe(3);
   });
+
+  test('treats `/` after a keyword used as a name as division', () => {
+    const text = ['const a = obj.type / 2 + `x`;', 'let z = `', '/* inside */', '`;', '// c'].join('\n');
+    expect(countCodeLines(text)).toBe(4);
+    expect(countCodeLines(['const b = s.string / 2; /* `', 'comment', '*/'].join('\n'))).toBe(1);
+  });
+
+  test('treats `/` after return as a regex', () => {
+    expect(countCodeLines(['function f() {', '  return /`/.test(x);', '}', '// c'].join('\n'))).toBe(3);
+  });
 });
 
 describe('findNodeImports', () => {
@@ -33,6 +43,10 @@ describe('findNodeImports', () => {
       "const m = await import('node:os');",
       "const c = require('node:crypto');",
       "type B = import('node:buffer').Buffer;",
+      "import fs = require('node:fs');",
+      "import { EventEmitter } from 'events';",
+      "import { readFile } from 'fs/promises';",
+      "import { z } from 'zod';",
       "import { x } from './node:not-really';",
       "const s = 'node:fs';",
     ].join('\n');
@@ -42,6 +56,9 @@ describe('findNodeImports', () => {
       'node:os',
       'node:crypto',
       'node:buffer',
+      'node:fs',
+      'events',
+      'fs/promises',
     ]);
   });
 });
