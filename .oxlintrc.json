@@ -223,7 +223,7 @@
       }
     },
     {
-      "files": ["packages/logger/tests/**"],
+      "files": ["packages/logger/tests/**", "packages/cors/tests/**"],
       "rules": {
         "import/no-nodejs-modules": "off"
       }

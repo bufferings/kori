@@ -1,0 +1,69 @@
+{
+  "name": "@korix/cors",
+  "version": "0.4.0",
+  "private": true,
+  "description": "CORS for Kori framework (private during the rewrite; see REWRITE.md)",
+  "type": "module",
+  "author": "mitz (@bufferings)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bufferings/kori"
+  },
+  "homepage": "https://github.com/bufferings/kori",
+  "bugs": "https://github.com/bufferings/kori/issues",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "import": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        },
+        "require": {
+          "types": "./dist/index.d.cts",
+          "default": "./dist/index.cjs"
+        }
+      }
+    }
+  },
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "scripts": {
+    "clean": "rimraf dist *.tsbuildinfo .turbo .tsup",
+    "typecheck": "tsc --noEmit",
+    "lint": "ks check-barrel-internal",
+    "build": "tsdown --tsconfig tsconfig.build.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "peerDependencies": {
+    "@korix/kori": "workspace:*"
+  },
+  "devDependencies": {
+    "@korix/kori": "workspace:*",
+    "@korix/script": "workspace:*",
+    "@types/node": "catalog:",
+    "rimraf": "catalog:",
+    "tsdown": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -12,10 +12,11 @@
       "std-schema-openapi-plugin",
       "openapi-swagger-ui-plugin",
       "nodejs-server",
-      "logger"
+      "logger",
+      "cors"
     ],
     "max": 2500
   },
-  "noNodeImports": ["kori", "logger"],
+  "noNodeImports": ["kori", "logger", "cors"],
   "exclude": ["openapi-swagger-ui-plugin/src/assets"]
 }

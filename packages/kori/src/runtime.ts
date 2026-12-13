@@ -17,6 +17,7 @@ import {
   type Over,
   type RouteInfo,
   type StandardSchema,
+  type StartCtx,
   type Statuses,
 } from './types.js';
 import { type Node, type Op, type RouteRec, type Root, type StepOp } from './value.js';
@@ -69,13 +70,16 @@ const describeError = (e: unknown) => (e instanceof Error ? (e.stack ?? e.messag
 
 // Statuses declared by a step, for OpenAPI: withResponses(requireUser, { '401': ErrorBody })
 const RESPONSES = Symbol('kori.responses');
-type Declared = { [RESPONSES]?: Record<string, StandardSchema> };
+const ORIGINAL = Symbol('kori.original'); // the unwrapped step, so requireOneOf matches either
+type Declared = { [RESPONSES]?: Record<string, StandardSchema>; [ORIGINAL]?: AnyFunction };
+const original = (f: AnyFunction) => (f as Declared)[ORIGINAL] ?? f;
 /**
  * Declares the statuses a step can answer with: on every route that runs it they are typed (`ctx.res.reply`,
  * `ctx.can.fail`) and their bodies checked like its responseSchema (which wins on a clash). Only a route with its own
  * responseSchema rejects a status nobody declares, so on such a route a Response of a status no step or schema
  * declares is a response-validation error: declare it here. A thrown HttpError is not checked.
- * Returns a NEW function (same name); `fn` itself is unchanged and declares nothing where it is used unwrapped.
+ * Returns a NEW function (same name); `fn` itself is unchanged and declares nothing where it is used unwrapped
+ * (requireOneOf counts the copy as `fn`).
  */
 // eslint-disable-next-line typescript/no-empty-object-type -- `{}`: nothing known (a step written on its own)
 export function withResponses<D extends Statuses, E = {}, R = {}, P = {}, S = {}, T = unknown>(
@@ -87,7 +91,29 @@ export function withResponses(fn: AnyFunction, responses: Statuses): AnyFunction
   const step = (...args: never[]) => fn(...args);
   Object.defineProperty(step, 'name', { value: fn.name });
   (step as Declared)[RESPONSES] = { ...(fn as Declared)[RESPONSES], ...responses };
+  (step as Declared)[ORIGINAL] = original(fn);
   return step;
+}
+
+/**
+ * An onStart that fails ready() listing every route whose onRequest functions include none of `steps` (the same
+ * function values given to onRequest, or withResponses copies of them), unless `public` lists it as 'METHOD /path'.
+ * A stale `public` entry fails too.
+ */
+export function requireOneOf(steps: readonly AnyFunction[], options: { public?: readonly string[] } = {}) {
+  return function requireOneOfCheck(ctx: StartCtx<unknown>): void {
+    const pub = new Set(options.public?.map((e) => e.replace(/^\S+/, (m) => m.toUpperCase())));
+    const key = (r: RouteInfo) => `${r.method} ${r.path}`;
+    const want = new Set(steps.map(original));
+    const open = ctx.routes().filter((r) => !pub.has(key(r)) && !r.requestHooks.some((f) => want.has(original(f))));
+    const stale = [...pub].filter((e) => !ctx.routes().some((r) => key(r) === e));
+    const why = open.map((r) => `${key(r)} (${r.where}) runs none of them and is not public`);
+    why.push(...stale.map((e) => `public entry "${e}" matches no route`), ...(steps.length ? [] : ['no steps given']));
+    if (why.length) {
+      const names = steps.map((f) => f.name || '<anonymous>').join(', ');
+      throw new KoriError(`Kori: requireOneOf(${names}) failed:\n${why.map((w) => `  - ${w}`).join('\n')}`);
+    }
+  };
 }
 
 const stepError = (op: StepOp, what: string) => new KoriError(`Kori: ${op.label} at ${op.where}${what}`);
@@ -210,6 +236,10 @@ export async function startApp(root: Root): Promise<KoriServer> {
   const notFound = root.fallback && compile(root.fallback);
   const rt: Runtime = { router, log: options.logger ?? consoleLogger, options, ...(notFound && { notFound }) };
 
+  if (options.routeTable) {
+    routes.forEach(({ method, path, steps, where }) => appLog.info('route', { method, path, steps, where }));
+  }
+  const wraps = [options.wrapRequest ?? []].flat(); // outer first
   // in-flight count (requests and their defers); close() waits for it to reach 0
   let closing: Promise<void> | undefined;
   let inflight = 0;
@@ -230,7 +260,7 @@ export async function startApp(root: Root): Promise<KoriServer> {
         opts?.waitUntil?.(after);
         return response;
       };
-      const p = options.wrapRequest ? options.wrapRequest(raw, run) : run();
+      const p = wraps.reduceRight<() => Promise<Response>>((inner, w) => () => w(raw, inner), run)();
       track(p);
       return p;
     },

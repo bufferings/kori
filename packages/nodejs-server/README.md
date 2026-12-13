@@ -32,6 +32,8 @@ listening.
 ## `alsLogging(options?)`
 
 Returns `{ options, currentLog, annotate }`. Spread `options` (`logger` and `wrapRequest`) into `createKori`.
+To combine it with another wrapper, pass an array (outer first), e.g.
+`wrapRequest: [cors(), logging.options.wrapRequest]` with `cors` from `@korix/cors`.
 
 - Every request gets a `traceId` (its `x-trace-id` header, or a random UUID). `annotate(fields)` adds fields to every
   later line of the current request (a no-op outside one).

@@ -65,6 +65,21 @@ async function serve(
 }
 
 describe('the served document', () => {
+  test('an app.options route is emitted as an options operation with its schemas', async () => {
+    const { doc } = await serve((app) => {
+      app.get('/items', (ctx) => ctx.res.json([]));
+      app.options('/items', {
+        meta: { openapi: { summary: 'Allowed methods' } },
+        responseSchema: { '204': z.undefined() },
+        handler: (ctx) => ctx.res.empty(204, { allow: 'GET, OPTIONS' }),
+      });
+    });
+    expect(Object.keys(doc.paths['/items'] ?? {})).toEqual(['get', 'options']);
+    const op = doc.paths['/items']?.options;
+    expect(op?.summary).toBe('Allowed methods');
+    expect(Object.keys(op?.responses ?? {})).toEqual(['204']);
+  });
+
   test('is OpenAPI 3.1 at /openapi.json with info and servers; its own route is not listed', async () => {
     const servers = [{ url: 'https://api.example.com' }];
     const { doc } = await serve((app) => app.get('/ping', (ctx) => ctx.res.text('pong')), { servers });
@@ -484,12 +499,12 @@ describe('buildOpenApiDocument', () => {
     meta: {},
   });
 
-  test('HEAD and OPTIONS are not listed', async () => {
+  test('HEAD is not listed; OPTIONS is an options operation', async () => {
     const doc = await buildOpenApiDocument([route('GET', '/a'), route('HEAD', '/a'), route('OPTIONS', '/a')], {
       info,
       converter: zodConverter(),
     });
-    expect(Object.keys(doc.paths?.['/a'] ?? {})).toEqual(['get']);
+    expect(Object.keys(doc.paths?.['/a'] ?? {})).toEqual(['get', 'options']);
   });
 
   test('no components and no servers keys when there are none', async () => {

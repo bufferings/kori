@@ -41,7 +41,7 @@ export type OpenApiRouteMeta = {
 };
 
 const META_KEYS = ['summary', 'description', 'tags', 'operationId', 'deprecated', 'security'] as const;
-const OPENAPI_METHODS = new Set(['get', 'put', 'post', 'delete', 'patch', 'trace']); // not HEAD or OPTIONS
+const OPENAPI_METHODS = new Set(['get', 'put', 'post', 'delete', 'options', 'patch', 'trace']); // not HEAD
 
 // prettier-ignore
 const REASONS: Record<string, string> = {

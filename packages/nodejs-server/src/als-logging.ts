@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-import { type KoriOptions, type Logger } from '@korix/kori';
+import { type Logger, type LoggerFactory, type WrapRequest } from '@korix/kori';
 
 type Fields = Record<string, unknown>;
 
@@ -14,7 +14,7 @@ export type AlsLoggingOptions = {
  * current request's fields (traceId from `x-trace-id` or a random UUID, plus annotate()d fields) anywhere below it.
  */
 export function alsLogging(opts: AlsLoggingOptions = {}): {
-  options: Required<Pick<KoriOptions, 'logger' | 'wrapRequest'>>;
+  options: { logger: LoggerFactory; wrapRequest: WrapRequest };
   currentLog(): Logger;
   annotate(fields: Fields): void;
 } {
