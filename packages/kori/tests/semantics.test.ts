@@ -4,11 +4,11 @@ import { z } from 'zod';
 
 import { createKori } from '../src/index.js';
 
-import { post, quiet, req } from './test-utils.js';
+import { post, quiet, req, testValidator } from './test-utils.js';
 
 describe('C4 semantics', () => {
   test('bodyJson twice and bodyText share one read', async () => {
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     app.post('/b', async (ctx) =>
       ctx.res.json({ j: await ctx.req.bodyJson(), j2: await ctx.req.bodyJson(), t: await ctx.req.bodyText() }),
     );
@@ -18,7 +18,7 @@ describe('C4 semantics', () => {
   });
 
   test('validatedBody, then bodyText', async () => {
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     app.post('/v', {
       requestSchema: { body: z.object({ a: z.number() }) },
       handler: async (ctx) => ctx.res.json({ v: ctx.req.validatedBody(), t: await ctx.req.bodyText() }),
@@ -29,7 +29,7 @@ describe('C4 semantics', () => {
   });
 
   test('a key the response schema strips is not sent', async () => {
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     app.post('/s', {
       responseSchema: { '200': z.object({ a: z.number() }) },
       handler: (ctx) => {
@@ -43,7 +43,7 @@ describe('C4 semantics', () => {
   });
 
   test('a reply whose schema output is unchanged is sent as is', async () => {
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     app.get('/same', {
       responseSchema: { '200': z.object({ a: z.number() }) },
       handler: (ctx) => ctx.res.reply(200, { a: 1 }, { 'x-kept': 'yes' }),
@@ -54,9 +54,21 @@ describe('C4 semantics', () => {
     expect(await res.json()).toEqual({ a: 1 });
   });
 
+  test('a reply whose schema output differs only in key order is sent as is', async () => {
+    const app = createKori({ validator: testValidator, logger: quiet() });
+    app.get('/order', {
+      responseSchema: { '200': z.object({ a: z.number(), b: z.object({ c: z.array(z.string()) }) }) },
+      handler: (ctx) => ctx.res.reply(200, { b: { c: ['x'] }, a: 1 }, { 'x-kept': 'yes' }),
+    });
+    const server = await app.ready();
+    const res = await server.fetch(req('/order'));
+    expect(res.headers.get('x-kept')).toBe('yes');
+    expect(await res.text()).toBe('{"b":{"c":["x"]},"a":1}');
+  });
+
   test('close() waits for a pending defer', async () => {
     const log: string[] = [];
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     app.get('/d', (ctx) => {
       ctx.defer(async () => {
         await new Promise((r) => setTimeout(r, 50));
