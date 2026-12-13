@@ -103,7 +103,7 @@ describe('document validity and naming', () => {
     expect(await valid(doc)).toBe(true);
   });
 
-  test('requestBody.required is false when the body schema accepts undefined', async () => {
+  test('requestBody.required is true even for an optional body schema (the core needs a JSON body)', async () => {
     const doc = await buildOpenApiDocument(
       [
         route({ method: 'POST', path: '/opt', requestSchema: { body: z.object({ a: z.string() }).optional() } }),
@@ -111,7 +111,7 @@ describe('document validity and naming', () => {
       ],
       { info, converter },
     );
-    expect(doc.paths?.['/opt']?.post?.requestBody).toMatchObject({ required: false });
+    expect(doc.paths?.['/opt']?.post?.requestBody).toMatchObject({ required: true });
     expect(doc.paths?.['/req']?.post?.requestBody).toMatchObject({ required: true });
   });
 
