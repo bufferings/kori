@@ -17,6 +17,7 @@ import {
   type Over,
   type RouteInfo,
   type StandardSchema,
+  type StartCtx,
   type Statuses,
 } from './types.js';
 import { type Node, type Op, type RouteRec, type Root, type StepOp } from './value.js';
@@ -88,6 +89,25 @@ export function withResponses(fn: AnyFunction, responses: Statuses): AnyFunction
   Object.defineProperty(step, 'name', { value: fn.name });
   (step as Declared)[RESPONSES] = { ...(fn as Declared)[RESPONSES], ...responses };
   return step;
+}
+
+/**
+ * An onStart that fails ready() listing every route whose onRequest functions include none of `steps` (the same
+ * function values given to onRequest), unless `public` lists it as 'METHOD /path'. A stale `public` entry fails too.
+ */
+export function requireOneOf(steps: readonly AnyFunction[], options: { public?: readonly string[] } = {}) {
+  return function requireOneOfCheck(ctx: StartCtx<unknown>): void {
+    const pub = new Set(options.public?.map((e) => e.replace(/^\S+/, (m) => m.toUpperCase())));
+    const key = (r: RouteInfo) => `${r.method} ${r.path}`;
+    const open = ctx.routes().filter((r) => !pub.has(key(r)) && !r.requestHooks.some((f) => steps.includes(f)));
+    const stale = [...pub].filter((e) => !ctx.routes().some((r) => key(r) === e));
+    const why = open.map((r) => `${key(r)} (${r.where}) runs none of them and is not public`);
+    why.push(...stale.map((e) => `public entry "${e}" matches no route`), ...(steps.length ? [] : ['no steps given']));
+    if (why.length) {
+      const names = steps.map((f) => f.name || '<anonymous>').join(', ');
+      throw new KoriError(`Kori: requireOneOf(${names}) failed:\n${why.map((w) => `  - ${w}`).join('\n')}`);
+    }
+  };
 }
 
 const stepError = (op: StepOp, what: string) => new KoriError(`Kori: ${op.label} at ${op.where}${what}`);
@@ -210,6 +230,10 @@ export async function startApp(root: Root): Promise<KoriServer> {
   const notFound = root.fallback && compile(root.fallback);
   const rt: Runtime = { router, log: options.logger ?? consoleLogger, options, ...(notFound && { notFound }) };
 
+  if (options.routeTable) {
+    routes.forEach(({ method, path, steps, where }) => appLog.info('route', { method, path, steps, where }));
+  }
+  const wraps = [options.wrapRequest ?? []].flat(); // outer first
   // in-flight count (requests and their defers); close() waits for it to reach 0
   let closing: Promise<void> | undefined;
   let inflight = 0;
@@ -230,7 +254,7 @@ export async function startApp(root: Root): Promise<KoriServer> {
         opts?.waitUntil?.(after);
         return response;
       };
-      const p = options.wrapRequest ? options.wrapRequest(raw, run) : run();
+      const p = wraps.reduceRight<() => Promise<Response>>((inner, w) => () => w(raw, inner), run)();
       track(p);
       return p;
     },

@@ -261,7 +261,7 @@ type PReq<P> = PTypes<P> extends { ar: infer X } ? X : never;
 type PStat<P> = PTypes<P> extends { as: infer X } ? X : {};
 
 // ---- the app value
-type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
+type Method = 'get' | 'post' | 'put' | 'patch' | 'delete' | 'options';
 
 /** A scope is a value. Every method returns a NEW value, except route methods, which return this one. */
 export type Kori<E, R, P extends string = '', S = {}> = {
@@ -305,12 +305,20 @@ export type KoriServer = {
   routes(): readonly RouteInfo[];
 };
 
+/** Wraps one request: call `run()` (once) for Kori's answer, or answer without it. */
+export type WrapRequest = (request: Request, run: () => Promise<Response>) => Promise<Response>;
+
 export type KoriOptions = {
   /** Runs requestSchema and responseSchema. Required (checked at ready()) when a route has any schema to run. */
   validator?: KoriValidator;
   logger?: LoggerFactory;
-  /** App-wide wrapper around each request (e.g. AsyncLocalStorage.run). Cannot change ctx or its types. */
-  wrapRequest?: (request: Request, run: () => Promise<Response>) => Promise<Response>;
+  /**
+   * App-wide wrapper around each request (e.g. AsyncLocalStorage.run, CORS). Cannot change ctx or its types.
+   * An array composes outer-first: `[a, b]` = a wraps b wraps the request; `[]` = no wrapper.
+   */
+  wrapRequest?: WrapRequest | readonly WrapRequest[];
+  /** Log one info line per route at ready() (`route`, `{ method, path, steps, where }`), in registration order. */
+  routeTable?: boolean;
   /** A step attached to no route: fail ready() (default) or log a warning. Such steps never run. */
   unattached?: 'error' | 'warn';
   /** Answer for a request no route matches when no value registered notFound(handler). Default: 404 JSON. */

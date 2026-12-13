@@ -19,12 +19,12 @@ app.get('/users/:id', {
 ```
 
 - `GET /openapi.json` (option `path`) answers the document. It is built at the first request and cached.
-- Per route: path params (`/:id` -> `/{id}`), query params, a JSON request body (the schema's input form; `required`
-  unless the schema accepts `undefined` when validated, e.g. `.optional()`), and the
-  responses of the route's `responseSchema` and its steps' `withResponses` (the output form; description = reason phrase).
-  A 204, or a schema that accepts only `undefined`, has no content. A route with no declared status documents
-  `default: Undocumented`. A response key that is not a status (`100`-`599`), a range (`2XX`) or `default` is
-  skipped, with one warning per route.
+- Per route (an `app.options` route becomes an `options` operation; HEAD is not listed): path params (`/:id` ->
+  `/{id}`), query params, a JSON request body (the schema's input form; `required` unless the schema accepts
+  `undefined` when validated, e.g. `.optional()`), and the responses of the route's `responseSchema` and its steps'
+  `withResponses` (the output form; description = reason phrase). A 204, or a schema that accepts only `undefined`,
+  has no content. A route with no declared status documents `default: Undocumented`. A response key that is not a
+  status (`100`-`599`), a range (`2XX`) or `default` is skipped, with one warning per route.
 - `meta.openapi`: `summary`, `description`, `tags`, `operationId`, `deprecated`, `security` are copied onto the operation.
 - `$defs` (e.g. Zod `.meta({ id })`) become `components.schemas`; a different schema under a taken name (also one of
   `options.components.schemas`) gets `Name_2`. Names are sanitized to `[a-zA-Z0-9._-]` (others become `_`). A schema

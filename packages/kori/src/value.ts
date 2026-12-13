@@ -74,7 +74,7 @@ function addRoute(node: Node, { method, path, spec, where }: RouteOp) {
   node.root.routes.push({ node, method, path: joinPath(node.prefix, path), spec, where });
   markUsed(node);
 }
-const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
+const METHODS = ['get', 'post', 'put', 'patch', 'delete', 'options'] as const;
 
 /** The verbs app values and plugins share. `add` returns the value that holds `op`. */
 function verbs(add: (op: Op) => Impl, plugin: string | undefined): Impl {

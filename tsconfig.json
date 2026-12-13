@@ -2,6 +2,7 @@
   "files": [],
   "include": [],
   "references": [
+    { "path": "./packages/cors" },
     { "path": "./packages/eslint-config" },
     { "path": "./packages/example" },
     { "path": "./packages/kori" },
