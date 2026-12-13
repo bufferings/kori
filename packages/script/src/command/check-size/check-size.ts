@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { builtinModules } from 'node:module';
-import { join, relative, resolve } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 
 import ts from 'typescript';
 
@@ -11,12 +11,14 @@ import ts from 'typescript';
  * - `total`: packages counted together and their combined cap.
  * - `noNodeImports`: packages whose source must not import `node:*` modules.
  * - `enforce`: when false, caps are reported but do not fail. `node:` imports always fail.
+ * - `exclude`: files or directories (relative to `packages/`) not counted, such as generated data modules.
  */
 export type SizeLimits = {
   enforce: boolean;
   core: { package: string; max: number };
   total: { packages: string[]; max: number };
   noNodeImports: string[];
+  exclude?: string[];
 };
 
 export type PackageSize = { package: string; files: number; lines: number };
@@ -190,8 +192,11 @@ export function findNodeImports(text: string): { line: number; specifier: string
   return found;
 }
 
-function measurePackage(packagesDir: string, name: string): PackageSize {
-  const files = listSourceFiles(join(packagesDir, name, 'src'));
+function measurePackage(packagesDir: string, name: string, exclude: readonly string[] = []): PackageSize {
+  const skip = exclude.map((e) => join(packagesDir, e));
+  const files = listSourceFiles(join(packagesDir, name, 'src')).filter(
+    (f) => !skip.some((e) => f === e || f.startsWith(e.endsWith(sep) ? e : e + sep)),
+  );
   const lines = files.reduce((sum, f) => sum + countCodeLines(readFileSync(f, 'utf8')), 0);
   return { package: name, files: files.length, lines };
 }
@@ -202,8 +207,8 @@ export function readSizeLimits(rootDir: string): SizeLimits {
 
 export function checkSizeReport(rootDir: string, limits: SizeLimits = readSizeLimits(rootDir)): SizeReport {
   const packagesDir = join(rootDir, 'packages');
-  const core = measurePackage(packagesDir, limits.core.package);
-  const packages = limits.total.packages.map((p) => measurePackage(packagesDir, p));
+  const core = measurePackage(packagesDir, limits.core.package, limits.exclude);
+  const packages = limits.total.packages.map((p) => measurePackage(packagesDir, p, limits.exclude));
   const totalLines = packages.reduce((sum, p) => sum + p.lines, 0);
 
   const nodeImports: NodeImport[] = [];

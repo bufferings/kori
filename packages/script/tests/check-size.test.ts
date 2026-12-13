@@ -122,6 +122,15 @@ describe('checkSizeReport', () => {
     expect(report.ok).toBe(false);
   });
 
+  test('leaves out the files and directories listed in exclude', () => {
+    write('packages/extra/src/generated/data.ts', lines(200));
+    write('packages/extra/src/generated-not/data.ts', lines(3));
+    write('packages/extra/src/one.ts', lines(5));
+    const report = checkSizeReport(dir, { ...limits(true), exclude: ['extra/src/generated', 'extra/src/one.ts'] });
+    expect(report.total.packages[1]).toEqual({ package: 'extra', files: 2, lines: 403 });
+    expect(report.ok).toBe(true);
+  });
+
   test('allows node: imports outside the listed packages', () => {
     write('packages/extra/src/server.ts', "import { createServer } from 'node:http';\n");
     expect(checkSizeReport(dir, limits(true)).ok).toBe(true);
