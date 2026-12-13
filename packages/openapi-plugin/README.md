@@ -32,6 +32,8 @@ app.get('/users/:id', {
   the route and its part, such as `GET_users_id_response_200`.
 - `components` (e.g. `securitySchemes`) is merged into the document as given. `exclude(route)` leaves routes out; the routes
   of every `openApi()` plugin are always left out.
+- `meta: { openapi: false }` on a route leaves it out too. This is the generic mark for routes that are not part of the
+  API, such as a docs UI (`@korix/openapi-swagger-ui-plugin` sets it on its routes).
 - A schema the converter cannot convert is documented as `{}`, with one warning per route.
 
 ## License

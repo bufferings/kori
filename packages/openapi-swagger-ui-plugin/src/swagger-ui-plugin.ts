@@ -1,203 +1,114 @@
-import {
-  defineKoriPlugin,
-  type KoriPlugin,
-  type KoriResponse,
-  type KoriRequest,
-  type KoriEnvironment,
-  createKoriPluginLogger,
-  HttpResponseHeader,
-} from '@korix/kori';
-import { type OpenApiEnvExtension, openApiMeta } from '@korix/openapi-plugin';
+import { defineKoriPlugin, type KoriPlugin } from '@korix/kori';
 
 import {
   SWAGGER_UI_CSS,
-  SWAGGER_UI_JS,
-  SWAGGER_UI_STANDALONE_PRESET_JS,
   SWAGGER_UI_CSS_HASH,
+  SWAGGER_UI_JS,
   SWAGGER_UI_JS_HASH,
+  SWAGGER_UI_STANDALONE_PRESET_JS,
   SWAGGER_UI_STANDALONE_PRESET_JS_HASH,
 } from './assets/index.js';
 
-import { PLUGIN_VERSION } from './version.js';
+export type SwaggerUiOptions = {
+  /** Where the page is served, relative to where the plugin is applied. Default `/docs`. */
+  path?: string;
+  /** The OpenAPI document's path, relative to where the plugin is applied. Default `/openapi.json`. */
+  openApiPath?: string;
+  /** The page title (HTML-escaped). Default `API Docs`. */
+  title?: string;
+};
 
-const PLUGIN_NAME = 'openapi-swagger-ui';
+const segments = (path: string) => path.split('/').filter(Boolean);
+const HTML_ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c] ?? c);
+/** A JS string literal that is safe inside an inline `<script>`. */
+const jsString = (s: string) => JSON.stringify(s).replace(/</g, '\\u003c');
 
-/**
- * Generates HTML page for Swagger UI.
- *
- * @internal
- */
-function generateSwaggerHtml(options: {
-  documentUrl: string;
-  title: string;
-  cssUrl: string;
-  bundleJsUrl: string;
-  standalonePresetJsUrl: string;
-}): string {
-  const { documentUrl, title, cssUrl, bundleJsUrl, standalonePresetJsUrl } = options;
+const ASSETS = [
+  { file: 'swagger-ui.css', type: 'text/css; charset=utf-8', body: SWAGGER_UI_CSS, hash: SWAGGER_UI_CSS_HASH },
+  {
+    file: 'swagger-ui-bundle.js',
+    type: 'text/javascript; charset=utf-8',
+    body: SWAGGER_UI_JS,
+    hash: SWAGGER_UI_JS_HASH,
+  },
+  {
+    file: 'swagger-ui-standalone-preset.js',
+    type: 'text/javascript; charset=utf-8',
+    body: SWAGGER_UI_STANDALONE_PRESET_JS,
+    hash: SWAGGER_UI_STANDALONE_PRESET_JS_HASH,
+  },
+] as const;
+const asset = (base: string, i: 0 | 1 | 2) => escapeHtml(`${base}/${ASSETS[i].file}?v=${ASSETS[i].hash}`);
 
+function html(title: string, base: string, documentUrl: string): string {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${title}</title>
-  <link rel="stylesheet" type="text/css" href="${cssUrl}" />
+  <title>${escapeHtml(title)}</title>
+  <link rel="stylesheet" type="text/css" href="${asset(base, 0)}" />
 </head>
 <body>
   <div id="swagger-ui"></div>
-  <script src="${bundleJsUrl}"></script>
-  <script src="${standalonePresetJsUrl}"></script>
+  <script src="${asset(base, 1)}"></script>
+  <script src="${asset(base, 2)}"></script>
   <script>
-    window.onload = function() {
-      window.ui = SwaggerUIBundle({
-        url: '${documentUrl}',
-        dom_id: '#swagger-ui',
-        deepLinking: true,
-        presets: [
-          SwaggerUIBundle.presets.apis,
-          SwaggerUIStandalonePreset
-        ],
-        plugins: [
-          SwaggerUIBundle.plugins.DownloadUrl
-        ],
-        layout: "StandaloneLayout"
-      });
-    };
+    window.ui = SwaggerUIBundle({
+      url: ${jsString(documentUrl)},
+      dom_id: '#swagger-ui',
+      deepLinking: true,
+      presets: [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset],
+      plugins: [SwaggerUIBundle.plugins.DownloadUrl],
+      layout: 'StandaloneLayout',
+    });
   </script>
 </body>
 </html>`;
 }
 
 /**
- * Options for configuring Swagger UI plugin.
+ * A plugin serving Swagger UI at `GET options.path` (default `/docs`), with its CSS and JS (bundled from
+ * swagger-ui-dist, no CDN) under that path, pointed at `options.openApiPath` (default `/openapi.json`). Both paths
+ * are relative to where the plugin is applied. Its routes set `meta.openapi: false`, so openApi() leaves them out.
+ * Apply it with `app.applyPlugin(swaggerUi())`, next to `openApi(...)`.
  */
-export type SwaggerUiOptions = {
-  /**
-   * Path where the Swagger UI will be served.
-   * Defaults to '/docs'.
-   */
-  path?: string;
+// eslint-disable-next-line typescript/no-empty-object-type -- needs nothing, adds nothing
+export function swaggerUi(options: SwaggerUiOptions = {}): KoriPlugin<{}, {}, {}, {}> {
+  const path = '/' + segments(options.path ?? '/docs').join('/');
+  const openApiPath = '/' + segments(options.openApiPath ?? '/openapi.json').join('/');
+  const title = options.title ?? 'API Docs';
+  const meta = { openapi: false };
 
-  /**
-   * Title of the API documentation page.
-   * Defaults to 'API Documentation'.
-   */
-  title?: string;
-};
-
-/**
- * Creates a Swagger UI plugin for serving OpenAPI documentation.
- *
- * This plugin serves the Swagger UI interface for visualizing OpenAPI specifications.
- * It requires the openApiPlugin to be registered first.
- *
- * @param options - Configuration options for the Swagger UI
- * @returns Kori plugin instance
- *
- * @example
- * ```typescript
- * import { createKori } from '@korix/kori';
- * import { stdSchemaOpenApiPlugin } from '@korix/std-schema-openapi-plugin';
- * import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
- *
- * const app = createKori()
- *   .applyPlugin(stdSchemaOpenApiPlugin({
- *     info: { title: 'My API', version: '1.0.0' },
- *   }))
- *   .applyPlugin(swaggerUiPlugin({
- *     path: '/docs',
- *     title: 'My API Documentation',
- *   }));
- * ```
- */
-export function swaggerUiPlugin<
-  Env extends KoriEnvironment & OpenApiEnvExtension,
-  Req extends KoriRequest,
-  Res extends KoriResponse,
->(options: SwaggerUiOptions = {}): KoriPlugin<Env, Req, Res> {
-  const { path: uiPath = '/docs', title = 'API Documentation' } = options;
-
-  // Normalize path: remove trailing slashes
-  const normalizedPath = uiPath.replace(/\/$/, '');
-  const assetsPath = `${normalizedPath}/assets`;
-
-  // Asset URLs with content hashes for cache-busting
-  const cssUrl = `${assetsPath}/swagger-ui.${SWAGGER_UI_CSS_HASH}.css`;
-  const bundleJsUrl = `${assetsPath}/swagger-ui-bundle.${SWAGGER_UI_JS_HASH}.js`;
-  const standalonePresetJsUrl = `${assetsPath}/swagger-ui-standalone-preset.${SWAGGER_UI_STANDALONE_PRESET_JS_HASH}.js`;
-
-  return defineKoriPlugin({
-    name: PLUGIN_NAME,
-    version: PLUGIN_VERSION,
-    apply(kori) {
-      const log = createKoriPluginLogger({ baseLogger: kori.log(), pluginName: PLUGIN_NAME });
-
-      log.info('Swagger UI initialized', {
-        path: uiPath,
-        title,
-        assetsPath,
+  let plugin = defineKoriPlugin('swagger-ui').get(path, {
+    meta,
+    handler: function swaggerUiPage(ctx) {
+      // the prefix the plugin was applied under: the request path without the segments of `path`
+      const own = segments(ctx.req.url().pathname);
+      const prefix = own.slice(0, own.length - segments(path).length).join('/');
+      const at = (p: string) => (prefix ? `/${prefix}${p === '/' ? '' : p}` : p);
+      const base = at(path) === '/' ? '' : at(path);
+      return new Response(html(title, base, at(openApiPath)), {
+        headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache, no-store, must-revalidate' },
       });
-
-      return kori
-        .onStart((ctx) => {
-          const documentPath = ctx.env.openapi.documentPath;
-
-          log.info('Generating Swagger UI HTML', {
-            documentUrl: documentPath,
-            title,
-            cssUrl,
-            bundleJsUrl,
-            standalonePresetJsUrl,
-          });
-
-          return ctx.withEnv({
-            swaggerUi: {
-              html: generateSwaggerHtml({
-                documentUrl: documentPath,
-                title,
-                cssUrl,
-                bundleJsUrl,
-                standalonePresetJsUrl,
-              }),
-            },
-          });
-        })
-        .get(normalizedPath || '/', {
-          handler: (ctx) => {
-            return ctx.res
-              .setHeader(HttpResponseHeader.CACHE_CONTROL, 'no-cache, no-store, must-revalidate')
-              .html(ctx.env.swaggerUi.html);
-          },
-          pluginMeta: openApiMeta({ exclude: true }),
-        })
-        .get(cssUrl, {
-          handler: (ctx) => {
-            return ctx.res
-              .setHeader(HttpResponseHeader.CONTENT_TYPE, 'text/css; charset=utf-8')
-              .setHeader(HttpResponseHeader.CACHE_CONTROL, 'private, max-age=31536000, immutable')
-              .text(SWAGGER_UI_CSS);
-          },
-          pluginMeta: openApiMeta({ exclude: true }),
-        })
-        .get(bundleJsUrl, {
-          handler: (ctx) => {
-            return ctx.res
-              .setHeader(HttpResponseHeader.CONTENT_TYPE, 'application/javascript; charset=utf-8')
-              .setHeader(HttpResponseHeader.CACHE_CONTROL, 'private, max-age=31536000, immutable')
-              .text(SWAGGER_UI_JS);
-          },
-          pluginMeta: openApiMeta({ exclude: true }),
-        })
-        .get(standalonePresetJsUrl, {
-          handler: (ctx) => {
-            return ctx.res
-              .setHeader(HttpResponseHeader.CONTENT_TYPE, 'application/javascript; charset=utf-8')
-              .setHeader(HttpResponseHeader.CACHE_CONTROL, 'private, max-age=31536000, immutable')
-              .text(SWAGGER_UI_STANDALONE_PRESET_JS);
-          },
-          pluginMeta: openApiMeta({ exclude: true }),
-        });
     },
   });
+  for (const { file, type, body, hash } of ASSETS) {
+    plugin = plugin.get(`${path === '/' ? '' : path}/${file}`, {
+      meta,
+      handler: function swaggerUiAsset(ctx) {
+        const headers = { etag: `"${hash}"`, 'cache-control': 'public, max-age=31536000, immutable' };
+        const tags = ctx.req
+          .header('if-none-match')
+          ?.split(',')
+          .map((t) => t.trim().replace(/^W\//, ''));
+        if (tags?.includes(`"${hash}"`) || tags?.includes('*')) {
+          return new Response(null, { status: 304, headers });
+        }
+        return new Response(body, { headers: { ...headers, 'content-type': type } });
+      },
+    });
+  }
+  return plugin;
 }
