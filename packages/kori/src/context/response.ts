@@ -737,7 +737,10 @@ function getDefaultContentType(bodyKind: ResState['bodyKind']): string | null {
 
 function getFinalHeaders(res: ResState): HeadersInit {
   if (res.headers.size === 0) {
-    return DefaultHeaders[res.bodyKind];
+    // Return a fresh object: runtimes such as @hono/node-server keep the init
+    // object and add headers (e.g. content-length) to it, so a shared object
+    // would leak those headers into later responses.
+    return { ...DefaultHeaders[res.bodyKind] };
   }
 
   const hasContentType = res.headers.has(HttpResponseHeader.CONTENT_TYPE);
