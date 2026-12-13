@@ -6,7 +6,7 @@ export default defineConfig({
   dts: true,
   clean: false,
   sourcemap: true,
-  external: ['@korix/kori'],
+  external: ['@korix/kori', '@korix/openapi-plugin'],
   // to use js extension instead of mjs
   fixedExtension: false,
 });

@@ -7,12 +7,10 @@ Plugins in Kori are reusable pieces of functionality that extend your applicatio
 Apply plugins to your Kori application using the `applyPlugin()` method. This integrates the plugin's functionality into your application:
 
 ```typescript
-import {
-  createKori,
-  enableStdRequestValidation,
-  stdSchemaOpenApiPlugin,
-} from '@korix/kori';
+import { createKori } from '@korix/kori';
 import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
+import { enableStdRequestValidation } from '@korix/std-schema-adapter';
+import { stdSchemaOpenApiPlugin } from '@korix/std-schema-openapi-plugin';
 
 const app = createKori({
   ...enableStdRequestValidation(),

@@ -16,20 +16,20 @@ See [Standard Schema](https://standardschema.dev/) for the full list of complian
 
 ## Setup
 
-Standard Schema support is built into `@korix/kori`. Install `@korix/kori` and a schema library:
+Install the Standard Schema integration packages:
 
 ```bash
-npm install @korix/kori zod
+npm install @korix/std-schema-adapter @standard-schema/spec zod
 ```
 
 Set up your Kori application with validation:
 
 ```typescript
+import { createKori } from '@korix/kori';
 import {
-  createKori,
   stdRequestSchema,
   enableStdRequestValidation,
-} from '@korix/kori';
+} from '@korix/std-schema-adapter';
 import { z } from 'zod';
 
 const app = createKori({

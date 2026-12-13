@@ -16,20 +16,20 @@
 
 ## セットアップ
 
-Standard Schemaのサポートは`@korix/kori`に組み込まれています。`@korix/kori`とスキーマライブラリをインストール：
+Standard Schema統合パッケージをインストール：
 
 ```bash
-npm install @korix/kori zod
+npm install @korix/std-schema-adapter @standard-schema/spec zod
 ```
 
 レスポンスバリデーション付きのKoriアプリケーションをセットアップ：
 
 ```typescript
+import { createKori } from '@korix/kori';
 import {
-  createKori,
   stdResponseSchema,
   enableStdResponseValidation,
-} from '@korix/kori';
+} from '@korix/std-schema-adapter';
 import { z } from 'zod';
 
 const app = createKori({

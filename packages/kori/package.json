@@ -51,23 +51,17 @@
     "lint": "ks check-barrel-internal",
     "build": "tsdown --tsconfig tsconfig.build.json",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "sync:version": "ks sync-version openapi/version/version.ts && oxfmt src/openapi/version/version.ts"
+    "test:watch": "vitest"
   },
   "dependencies": {
-    "@standard-schema/spec": "1.1.0",
-    "hono": "4.13.23",
-    "openapi3-ts": "4.6.2"
+    "hono": "4.13.23"
   },
   "devDependencies": {
     "@korix/script": "workspace:*",
     "@types/node": "catalog:",
-    "arktype": "^3.0.4",
     "rimraf": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
-    "valibot": "^1.6.0",
-    "vitest": "catalog:",
-    "zod": "4.6.7"
+    "vitest": "catalog:"
   }
 }

@@ -230,8 +230,11 @@
         "packages/example/**",
         "packages/kori/**",
         "packages/nodejs-server/**",
+        "packages/openapi-plugin/**",
         "packages/openapi-swagger-ui-plugin/**",
-        "packages/script/**"
+        "packages/script/**",
+        "packages/std-schema-adapter/**",
+        "packages/std-schema-openapi-plugin/**"
       ],
       "rules": {
         "kori/ascii-only-source": "error",

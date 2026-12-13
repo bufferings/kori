@@ -192,11 +192,11 @@ export { app };
 Type-safe validation with Standard Schema (Zod, Valibot, ArkType, etc.):
 
 ```typescript
+import { createKori } from '@korix/kori';
 import {
-  createKori,
   stdRequestSchema,
   enableStdRequestValidation,
-} from '@korix/kori';
+} from '@korix/std-schema-adapter';
 import { z } from 'zod';
 
 const CreateUserSchema = z.object({
@@ -233,15 +233,15 @@ export { app };
 Generate interactive API documentation from your validation schemas:
 
 ```typescript
+import { createKori } from '@korix/kori';
+import { startNodejsServer } from '@korix/nodejs-server';
+import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
 import {
-  createKori,
   stdRequestSchema,
   stdResponseSchema,
   enableStdRequestAndResponseValidation,
-  stdSchemaOpenApiPlugin,
-} from '@korix/kori';
-import { startNodejsServer } from '@korix/nodejs-server';
-import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
+} from '@korix/std-schema-adapter';
+import { stdSchemaOpenApiPlugin } from '@korix/std-schema-openapi-plugin';
 import { z } from 'zod';
 
 const CreateUserSchema = z.object({

@@ -167,11 +167,11 @@ export { app };
 Standard Schema（Zod、Valibot、ArkTypeなど）による型安全なバリデーション：
 
 ```typescript
+import { createKori } from '@korix/kori';
 import {
-  createKori,
   stdRequestSchema,
   enableStdRequestValidation,
-} from '@korix/kori';
+} from '@korix/std-schema-adapter';
 import { z } from 'zod';
 
 const CreateUserSchema = z.object({
@@ -208,15 +208,15 @@ export { app };
 バリデーションスキーマからインタラクティブなAPIドキュメントを生成：
 
 ```typescript
+import { createKori } from '@korix/kori';
+import { startNodejsServer } from '@korix/nodejs-server';
+import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
 import {
-  createKori,
   stdRequestSchema,
   stdResponseSchema,
   enableStdRequestAndResponseValidation,
-  stdSchemaOpenApiPlugin,
-} from '@korix/kori';
-import { startNodejsServer } from '@korix/nodejs-server';
-import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
+} from '@korix/std-schema-adapter';
+import { stdSchemaOpenApiPlugin } from '@korix/std-schema-openapi-plugin';
 import { z } from 'zod';
 
 const CreateUserSchema = z.object({

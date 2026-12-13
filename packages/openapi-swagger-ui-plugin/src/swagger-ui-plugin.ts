@@ -6,9 +6,8 @@ import {
   type KoriEnvironment,
   createKoriPluginLogger,
   HttpResponseHeader,
-  type OpenApiEnvExtension,
-  openApiMeta,
 } from '@korix/kori';
+import { type OpenApiEnvExtension, openApiMeta } from '@korix/openapi-plugin';
 
 import {
   SWAGGER_UI_CSS,
@@ -98,7 +97,8 @@ export type SwaggerUiOptions = {
  *
  * @example
  * ```typescript
- * import { createKori, stdSchemaOpenApiPlugin } from '@korix/kori';
+ * import { createKori } from '@korix/kori';
+ * import { stdSchemaOpenApiPlugin } from '@korix/std-schema-openapi-plugin';
  * import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
  *
  * const app = createKori()

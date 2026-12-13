@@ -7,12 +7,10 @@ Koriのプラグインは、アプリケーションの機能を拡張する再�
 `applyPlugin()`メソッドを使用して、Koriアプリケーションにプラグインを適用します。これにより、プラグインの機能がアプリケーションに統合されます：
 
 ```typescript
-import {
-  createKori,
-  enableStdRequestValidation,
-  stdSchemaOpenApiPlugin,
-} from '@korix/kori';
+import { createKori } from '@korix/kori';
 import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
+import { enableStdRequestValidation } from '@korix/std-schema-adapter';
+import { stdSchemaOpenApiPlugin } from '@korix/std-schema-openapi-plugin';
 
 const app = createKori({
   ...enableStdRequestValidation(),

@@ -1,5 +1,6 @@
 ---
-'@korix/kori': minor
+'@korix/openapi-plugin': minor
+'@korix/std-schema-openapi-plugin': minor
 ---
 
 Generate accurate request schemas and valid references in OpenAPI documents.
