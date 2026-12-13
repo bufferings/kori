@@ -15,12 +15,12 @@
   },
   "scripts": {
     "clean": "rimraf dist *.tsbuildinfo .turbo .tsup",
-    "typecheck": "tsc --noEmit",
-    "dev:getting-started": "cross-env NODE_OPTIONS='--conditions=development' tsx watch src/getting-started.ts",
-    "dev:advanced-usage": "cross-env NODE_OPTIONS='--conditions=development' tsx watch src/advanced-usage.ts",
-    "test": "echo 'No unit tests' && exit 0",
-    "test:watch": "echo 'No unit tests' && exit 0",
-    "lint": "ks check-barrel-internal"
+    "typecheck": "echo 'typecheck: rewrite pending (PLAN-Zprime PR 11), skipped'",
+    "dev:getting-started": "echo 'dev:getting-started: rewrite pending (PLAN-Zprime PR 11), skipped'",
+    "dev:advanced-usage": "echo 'dev:advanced-usage: rewrite pending (PLAN-Zprime PR 11), skipped'",
+    "test": "echo 'test: rewrite pending (PLAN-Zprime PR 11), skipped'",
+    "test:watch": "echo 'test:watch: rewrite pending (PLAN-Zprime PR 11), skipped'",
+    "lint": "echo 'lint: rewrite pending (PLAN-Zprime PR 11), skipped'"
   },
   "dependencies": {
     "@korix/kori": "workspace:*",

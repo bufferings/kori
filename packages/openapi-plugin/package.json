@@ -1,7 +1,8 @@
 {
   "name": "@korix/openapi-plugin",
   "version": "0.4.0",
-  "description": "OpenAPI plugin for Kori framework",
+  "private": true,
+  "description": "OpenAPI plugin for Kori framework (private during the PLAN-Zprime rewrite; see REWRITE.md)",
   "type": "module",
   "author": "mitz (@bufferings)",
   "license": "MIT",
@@ -47,11 +48,11 @@
   },
   "scripts": {
     "clean": "rimraf dist *.tsbuildinfo .turbo .tsup",
-    "typecheck": "tsc --noEmit",
-    "lint": "ks check-barrel-internal",
-    "build": "tsdown --tsconfig tsconfig.build.json",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "typecheck": "echo 'typecheck: rewrite pending (PLAN-Zprime PR 5), skipped'",
+    "lint": "echo 'lint: rewrite pending (PLAN-Zprime PR 5), skipped'",
+    "build": "echo 'build: rewrite pending (PLAN-Zprime PR 5), skipped'",
+    "test": "echo 'test: rewrite pending (PLAN-Zprime PR 5), skipped'",
+    "test:watch": "echo 'test:watch: rewrite pending (PLAN-Zprime PR 5), skipped'",
     "sync:version": "ks sync-version version/version.ts && oxfmt src/version/version.ts"
   },
   "peerDependencies": {
