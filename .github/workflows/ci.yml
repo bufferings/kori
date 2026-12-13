@@ -45,3 +45,46 @@ jobs:
 
       - name: Test
         run: pnpm test
+
+  # Guards for the rewrite (kori-kitchen PLAN-Zprime). Compares this checkout with a pinned baseline:
+  # main before the rewrite. Line caps are reported only until size-limits.json sets "enforce": true.
+  guards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BASELINE_REF: b63085c00549bbf97ad18f2175d8bc2eb62a4499
+      TURBO_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Checkout baseline
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          ref: ${{ env.BASELINE_REF }}
+          path: .baseline
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install and build
+        run: pnpm install && pnpm build
+
+      - name: Install and build baseline
+        working-directory: .baseline
+        run: pnpm install && pnpm build
+
+      - name: Size and node imports
+        run: pnpm check:size
+
+      - name: Bench vs baseline
+        run: pnpm bench --baseline .baseline
+
+      - name: Type-check cost vs baseline
+        run: pnpm bench:types --baseline .baseline

@@ -22,7 +22,10 @@
     "docs:preview": "vitepress preview docs",
     "oxlint": "oxlint --type-aware",
     "oxlint:fix": "oxlint --type-aware --fix",
-    "format:check": "oxfmt --check"
+    "format:check": "oxfmt --check",
+    "check:size": "node packages/script/dist/cli.js check-size",
+    "bench": "node bench/run.mjs",
+    "bench:types": "node bench/types-run.mjs"
   },
   "devDependencies": {
     "@changesets/changelog-github": "2.0.1",
