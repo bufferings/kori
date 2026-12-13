@@ -3,7 +3,14 @@
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 
-import { type Ctx, createKori, defineKoriPlugin, type KoriValidator } from '../src/index.js';
+import {
+  type Ctx,
+  createKori,
+  defineKoriPlugin,
+  type KoriCan,
+  type KoriValidator,
+  withResponses,
+} from '../src/index.js';
 
 type User = { id: string };
 declare const flag: boolean;
@@ -87,8 +94,108 @@ function options(validator: KoriValidator) {
   createKori({ validator: { validate: (_s: unknown, value: unknown) => Promise.resolve({ value }) } });
 }
 
+const ErrorBody = z.object({ error: z.string() });
+const requireUser = withResponses(
+  (ctx: Ctx<object, object>) =>
+    ctx.req.header('x-user') ? ctx.withReq({ user: { id: 'u' } }) : ctx.res.unauthorized(),
+  { '401': ErrorBody },
+);
+const assertUnique = (can: KoriCan<409>, taken: boolean) => (taken ? can.fail(409, { anything: 'goes' }) : undefined);
+
+function statuses() {
+  const app = createKori();
+  const authed = app.onRequest(requireUser);
+  authed.post('/p', {
+    responseSchema: { '201': z.object({ id: z.string() }), '409': ErrorBody },
+    handler: (ctx) => {
+      assertUnique(ctx.can, true); // right: the route declares 409
+      ctx.can.fail(401, { error: 'x' }); // right: 401 is declared by requireUser
+      ctx.can.fail(409); // right: no body
+      // @ts-expect-error fail: a status neither the route nor its steps declare
+      ctx.can.fail(418);
+      // @ts-expect-error fail: a body that does not match the status's schema
+      ctx.can.fail(409, { error: 1 });
+      ctx.res.reply(401, { error: ctx.req.user.id }); // right: reply takes the step's status
+      // @ts-expect-error reply: a body that does not match the step's schema
+      ctx.res.reply(401, { message: 'x' });
+      return ctx.res.reply(201, { id: 'p' });
+    },
+  });
+  authed.get('/plain', (ctx) => {
+    ctx.can.fail(401, { error: 'x' }); // right: a plain handler sees the steps' statuses
+    // @ts-expect-error KoriCan<409> from a route that declares no 409
+    assertUnique(ctx.can, true);
+    return ctx.res.reply(401, { error: 'x' });
+  });
+  authed.onRequest(withResponses(() => undefined, { '409': ErrorBody })).get('/via-step', (ctx) => {
+    assertUnique(ctx.can, true); // right: 409 is declared by a step
+    return ctx.res.empty();
+  });
+  app.get('/none', (ctx) => {
+    // @ts-expect-error fail: no declared statuses at all, so no status is accepted
+    ctx.can.fail(401);
+    // @ts-expect-error reply: no declared statuses at all
+    return ctx.res.reply(200, {});
+  });
+  const needsBoth = (can: KoriCan<401 | 409>) => can.fail(401);
+  // @ts-expect-error KoriCan<401 | 409> from a route that declares only 401
+  authed.get('/subset', (ctx) => needsBoth(ctx.can));
+}
+
+function stepStatuses() {
+  const app = createKori();
+  // a step's ctx.can: its own statuses (unannotated ctx inside withResponses) ...
+  const deny = withResponses((ctx) => (ctx.req.header('x') ? undefined : ctx.can.fail(403, { error: 'no' })), {
+    '403': ErrorBody,
+  });
+  // @ts-expect-error ... and no others
+  withResponses((ctx) => ctx.can.fail(401), { '403': ErrorBody });
+  // inline: the statuses of the steps above it, plus its own
+  app.onRequest(requireUser).onRequest(
+    withResponses(
+      (ctx) => {
+        const id: string = ctx.req.user.id;
+        return id ? ctx.can.fail(401, { error: id }) : ctx.can.fail(403);
+      },
+      { '403': ErrorBody },
+    ),
+  );
+  // a plain step sees the statuses above it
+  app.onRequest(deny).onRequest((ctx) => ctx.can.fail(403, { error: 'x' }));
+  // @ts-expect-error a plain step before any withResponses step has none
+  app.onRequest((ctx) => ctx.can.fail(403)).onRequest(deny);
+  // precedence: the route's schema wins over the step's on a clash, a later step's over an earlier one's
+  const other = withResponses(() => undefined, { '401': z.object({ reason: z.number() }) });
+  app
+    .onRequest(requireUser)
+    .onRequest(other)
+    .get('/later-step', (ctx) => {
+      // @ts-expect-error the earlier step's 401 body no longer fits
+      ctx.res.reply(401, { error: 'x' });
+      return ctx.res.reply(401, { reason: 1 });
+    });
+  app.onRequest(requireUser).get('/route-wins', {
+    responseSchema: { '401': z.object({ code: z.number() }) },
+    handler: (ctx) => {
+      // @ts-expect-error the step's 401 body no longer fits
+      ctx.can.fail(401, { error: 'x' });
+      return ctx.can.fail(401, { code: 1 });
+    },
+  });
+  // plugins carry their steps' statuses to the routes after applyPlugin
+  const auth = defineKoriPlugin('auth').onRequest(requireUser);
+  app.applyPlugin(auth).get('/plugin', (ctx) => ctx.res.reply(401, { error: 'x' }));
+  // @ts-expect-error a plugin without withResponses steps declares nothing
+  app.applyPlugin(defineKoriPlugin('p')).get('/plugin2', (ctx) => ctx.res.reply(401, { error: 'x' }));
+  // a step annotated with fewer statuses still fits a chain that declares more
+  const log = (ctx: Ctx<object, object>) => void ctx.req.path();
+  app.onRequest(requireUser).onRequest(log);
+}
+
 describe('type checks', () => {
   test('are compiled by pnpm typecheck', () => {
-    expect([stepReturns, requirements, keys, routes, options].every((f) => typeof f === 'function')).toBe(true);
+    expect(
+      [stepReturns, requirements, keys, routes, options, statuses, stepStatuses].every((f) => typeof f === 'function'),
+    ).toBe(true);
   });
 });
