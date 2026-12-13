@@ -11,7 +11,7 @@
       }
     }
   ],
-  "ignorePatterns": ["dist", "**/pnpm-lock.yaml", "packages/openapi-swagger-ui-plugin/src/assets/"],
+  "ignorePatterns": ["dist", "**/pnpm-lock.yaml", "packages/openapi-swagger-ui-plugin/src/assets/", ".baseline"],
   "sortImports": {
     "customGroups": [
       {

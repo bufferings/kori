@@ -16,7 +16,9 @@
     "**/config.js",
     "packages/openapi-swagger-ui-plugin/assets/**",
     "packages/openapi-swagger-ui-plugin/src/assets/**",
-    "packages/openapi-swagger-ui-plugin/scripts/**"
+    "packages/openapi-swagger-ui-plugin/scripts/**",
+    ".baseline",
+    "bench/**"
   ],
   "rules": {
     "constructor-super": "error",
