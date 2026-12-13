@@ -63,3 +63,19 @@ describe('alsLogging()', () => {
     }
   });
 });
+
+describe('alsLogging() composes with other wrappers', () => {
+  test('options.wrapRequest is a single function usable inside a wrapRequest array', async () => {
+    const logging = alsLogging({ sink: () => {} });
+    const order: string[] = [];
+    const outer = async (_r: Request, run: () => Promise<Response>): Promise<Response> => {
+      order.push('outer');
+      return run();
+    };
+    const app = createKori({ ...logging.options, wrapRequest: [outer, logging.options.wrapRequest] });
+    const server = await app.get('/', (ctx) => ctx.res.text('ok')).ready();
+    const res = await server.fetch(new Request('http://x/'));
+    expect(await res.text()).toBe('ok');
+    expect(order).toEqual(['outer']);
+  });
+});
