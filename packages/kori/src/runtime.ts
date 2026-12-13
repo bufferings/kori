@@ -45,6 +45,7 @@ const parseJson = (t: string): unknown => {
   }
 };
 const none = () => undefined;
+const DECODER = new TextDecoder(); // stateless when decode() gets no { stream: true }
 const PATHNAME = /^[^:]+:\/\/[^/?#]*([^?#]+)?/; // a Request's url is already normalised
 /** application/json or any type/subtype+json, parameters allowed. */
 const isJson = (type: string | null) => /^(?:application\/json|[^/;\s]+\/[^;\s]+\+json)\s*(?:;|$)/i.test(type ?? '');
@@ -262,7 +263,7 @@ async function handle(raw: Request, rt: Runtime): Promise<{ response: Response; 
   // The body is read once, as bytes; bodyJson/bodyText/validation share it.
   let textP: Promise<string> | undefined;
   let bytes: ArrayBuffer | undefined;
-  const bodyText = () => (textP ??= raw.arrayBuffer().then((b) => new TextDecoder().decode((bytes = b))));
+  const bodyText = () => (textP ??= raw.arrayBuffer().then((b) => DECODER.decode((bytes = b))));
   const bodyJson = () => (isJson(raw.headers.get('content-type')) ? bodyText().then(parseJson) : unsupported());
   const queries = () =>
     Object.fromEntries([...new Set(getUrl().searchParams.keys())].map((k) => [k, getUrl().searchParams.getAll(k)]));
@@ -423,11 +424,29 @@ async function checkResponse(out: Response, rs: Record<string, StandardSchema>, 
   if (!r?.ok) {
     return fail(`: ${out.status} ${bodiless ? 'missing body' : 'body'} fails its responseSchema`, r?.issues);
   }
-  if (!strict || bodiless || (replied && JSON.stringify(r.value) === JSON.stringify(body))) {
+  if (!strict || bodiless || (replied && sameJson(r.value, body))) {
     return out; // output unchanged: send the original Response
   }
   const init = { status: out.status, statusText: out.statusText, headers: withoutLength(out.headers) };
   return new Response(JSON.stringify(r.value), init);
+}
+/** Equal as JSON, key order ignored (a schema output lists keys in schema order). Unsure (not plain data) = false. */
+const isPlain = (v: unknown): v is Record<string, unknown> => {
+  const proto: unknown = typeof v === 'object' && v !== null ? Object.getPrototypeOf(v) : undefined;
+  return proto === Object.prototype || proto === null;
+};
+function sameJson(a: unknown, b: unknown): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (Array.isArray(a)) {
+    return Array.isArray(b) && a.length === b.length && a.every((x, i) => sameJson(x, b[i]));
+  }
+  if (!isPlain(a) || !isPlain(b)) {
+    return false;
+  }
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && sameJson(a[k], b[k]));
 }
 /** The schema output, as a validated* member of ctx.req. */
 async function validate(rt: Runtime, s: StandardSchema, value: unknown, where: 'body' | 'query' | 'params') {
