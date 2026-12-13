@@ -61,7 +61,7 @@
     "test:watch": "vitest"
   },
   "peerDependencies": {
-    "@korix/kori": "workspace:*"
+    "@korix/kori": "workspace:^"
   },
   "devDependencies": {
     "@korix/kori": "workspace:*",

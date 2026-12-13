@@ -11,7 +11,10 @@
 ---
 
 **Breaking: the whole API was rewritten.** There is no migration path from 0.4; start from the guide at
-https://bufferings.github.io/kori and the examples in `packages/example`.
+https://bufferings.github.io/kori and the examples in
+https://github.com/bufferings/kori/tree/main/packages/example.
+
+Node.js 22 or later is required (`engines.node >= 22.0.0`); Node 20 is no longer supported.
 
 - An app is built from immutable values. `createKori()` returns the root value; each step method (`onStart`,
   `onRequest`, `onResponse`, `onError`) and `prefix` returns a new value and leaves the one it was called on
