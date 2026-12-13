@@ -1,287 +1,177 @@
 # Getting Started
 
-Ready to build your first type-safe API? Let's get you up and running!
+This page builds a small API with one validated route, runs it on Node.js, and
+then splits the routes into their own files.
 
-## Quick Setup (Coming Soon!)
+## Install
+
+Kori needs Node.js 22 or later (or Bun, Deno or Cloudflare Workers; see
+[Runtimes](./runtimes)).
 
 ```bash
-npm create kori-app my-api  # 🚧 Coming Soon!
-cd my-api
-npm run dev
+npm install @korix/kori @korix/std-schema-adapter @korix/nodejs-server zod
+npm install -D typescript tsx
 ```
 
-Your API is running at `http://localhost:3000`
+Kori is written in TypeScript and works best with `strict: true`.
 
-## Basic API
+## A first app
 
-Create your first endpoint and run it:
+::: code-group
 
-```typescript
+```ts [src/index.ts]
 import { createKori } from '@korix/kori';
-import { startNodejsServer } from '@korix/nodejs-server';
-
-const app = createKori();
-
-app.get('/hello', (ctx) => {
-  return ctx.res.text('Hello, Kori!');
-});
-
-await startNodejsServer(app, { port: 3000 });
-```
-
-Your API is now running at `http://localhost:3000/hello`
-
-## Running the Server
-
-### Node.js Server
-
-The example above uses the Node.js server adapter. You can also configure hostname and other options:
-
-```typescript
-await startNodejsServer(app, {
-  port: 3000,
-  hostname: 'localhost',
-});
-```
-
-### Testing & Custom Environments
-
-For testing or custom deployments, you can use the `.start()` method to initialize the application and get a fetch handler:
-
-```typescript
-// Initialize the application
-const { fetchHandler } = await app.start();
-
-// Use the fetch handler directly (e.g., in tests)
-const response = await fetchHandler(new Request('http://localhost/hello'));
-```
-
-## Request & Response
-
-Handle different types of requests and responses:
-
-```typescript
-import { createKori } from '@korix/kori';
-
-const app = createKori();
-
-app.get('/users/:id', (ctx) => {
-  // Path parameters
-  const id = ctx.req.param('id');
-  return ctx.res.json({
-    id,
-    name: `User ${id}`,
-    active: true,
-  });
-});
-
-app.get('/info', (ctx) => {
-  // Request/Response headers
-  const userAgent = ctx.req.header('user-agent');
-  return ctx.res.setHeader('x-custom', 'value').status(200).json({ userAgent });
-});
-
-export { app };
-```
-
-## Logging
-
-Monitor your application with built-in structured logging:
-
-```typescript
-import { createKori } from '@korix/kori';
-
-const app = createKori().onStart((ctx) => {
-  // Instance-level logging (within hooks)
-  ctx.log().info('Application initializing');
-});
-
-app.get('/hello', (ctx) => {
-  // Request-level logging (within handlers)
-  ctx.log().info('Processing hello request');
-
-  return ctx.res.text('Hello, Kori!');
-});
-
-// Application-level logging (outside of Kori context)
-app.log().info('Application will start');
-
-export { app };
-```
-
-- `app.log()` - Application-level logger (outside of Kori context)
-- `ctx.log()` - Context-aware logger (inside Kori context: hooks and handlers)
-
-Sample log output:
-
-```log
-2025-10-13T17:52:18.186Z INFO  [app:instance] Application will start
-2025-10-13T17:52:18.187Z INFO  [app:instance] Application initializing
-2025-10-13T17:52:18.193Z INFO  [sys:instance] Kori server started at http://localhost:3000
-2025-10-13T17:52:26.795Z INFO  [app:request] Processing hello request
-```
-
-Kori provides a simple console logger by default for quick development. For production applications, we recommend using high-performance loggers like Pino (official adapter coming soon).
-
-## Hooks
-
-Add initialization and request lifecycle processing:
-
-```typescript
-import { createKori } from '@korix/kori';
-
-const app = createKori()
-  .onStart((ctx) => {
-    // Runs once when application starts
-    return ctx.withEnv({ applicationStartTime: new Date() });
-  })
-  .onRequest((ctx) => {
-    // Runs before each request handler
-    ctx.log().info(`${ctx.req.method()} ${ctx.req.url().pathname}`);
-
-    // Defer response logging until after handler completes
-    ctx.defer(() => {
-      ctx.log().info(`Response: ${ctx.res.getStatus()}`);
-    });
-  });
-
-app.get('/hello', (ctx) => {
-  // Type-safe access to environment extensions
-  const uptime = Date.now() - ctx.env.applicationStartTime.getTime();
-  return ctx.res.text(`Hello, Kori! Uptime: ${uptime}ms`);
-});
-
-export { app };
-```
-
-## Plugins
-
-Extend functionality with reusable plugins:
-
-```typescript
-import { createKori, defineKoriPlugin } from '@korix/kori';
-
-// Create a simple request logging plugin
-const requestLoggerPlugin = () =>
-  defineKoriPlugin({
-    name: 'requestLogger',
-    apply: (k) =>
-      k.onRequest((ctx) => {
-        const startTime = Date.now();
-
-        ctx.log().info(`→ ${ctx.req.method()} ${ctx.req.url().pathname}`);
-
-        ctx.defer(() => {
-          const duration = Date.now() - startTime;
-          ctx.log().info(`← ${ctx.res.getStatus()} (${duration}ms)`);
-        });
-      }),
-  });
-
-const app = createKori().applyPlugin(requestLoggerPlugin());
-
-app.get('/api/data', (ctx) => {
-  return ctx.res.json({ message: 'Hello!' });
-});
-
-export { app };
-```
-
-## Validation
-
-Type-safe validation with Standard Schema (Zod, Valibot, ArkType, etc.):
-
-```typescript
-import { createKori } from '@korix/kori';
-import {
-  stdRequestSchema,
-  enableStdRequestValidation,
-} from '@korix/std-schema-adapter';
+import { serve } from '@korix/nodejs-server';
+import { stdSchemaValidator } from '@korix/std-schema-adapter';
 import { z } from 'zod';
 
-const CreateUserSchema = z.object({
-  name: z.string().min(1),
-  age: z.number().int().min(0).optional(),
-});
+const app = createKori({ validator: stdSchemaValidator() });
 
-const app = createKori({
-  ...enableStdRequestValidation(),
+app.get('/hello', (ctx) => ctx.res.json({ message: 'Hello, Kori!' }));
+
+const CreateUser = z.object({
+  name: z.string().min(1),
+  age: z.number().int().min(0),
 });
+const User = z.object({ id: z.string(), name: z.string(), age: z.number() });
 
 app.post('/users', {
-  requestSchema: stdRequestSchema({ body: CreateUserSchema }),
+  requestSchema: { body: CreateUser },
+  responseSchema: { '201': User },
   handler: (ctx) => {
-    // Type-safe validated body access
     const { name, age } = ctx.req.validatedBody();
-
-    // Your business logic here (save to database, etc.)
-
-    return ctx.res.status(201).json({
-      id: '42',
-      name,
-      age,
-      createdAt: new Date().toISOString(),
-    });
+    return ctx.res.reply(201, { id: crypto.randomUUID(), name, age });
   },
 });
 
-export { app };
+await serve(app, { port: 3000 });
 ```
 
-## OpenAPI
+:::
 
-Generate interactive API documentation from your validation schemas:
+- `createKori({ validator })` creates the app. The validator runs the schemas;
+  `stdSchemaValidator()` runs any Standard Schema library (Zod here).
+- `app.get(path, handler)` is the short form of a route. A handler takes `ctx`
+  and returns a `Response`; `ctx.res` has helpers to build one.
+- `app.post(path, { requestSchema, responseSchema, handler })` is the form with
+  schemas. `ctx.req.validatedBody()` is typed from `CreateUser`, and
+  `ctx.res.reply(201, body)` only accepts a status and body that
+  `responseSchema` declares.
+- `serve(app, { port })` from `@korix/nodejs-server` starts the app (it calls
+  `app.ready()`) and listens.
 
-```typescript
+Run it:
+
+```bash
+npx tsx src/index.ts
+```
+
+```bash
+$ curl localhost:3000/hello
+{"message":"Hello, Kori!"}
+
+$ curl -X POST localhost:3000/users \
+    -H 'content-type: application/json' -d '{"name":"Mitz","age":45}'
+{"id":"bb1e197d-86d8-4785-9315-becfd5bc1ec7","name":"Mitz","age":45}
+```
+
+A body that does not match the schema is answered with 400 before the handler
+runs:
+
+```bash
+$ curl -X POST localhost:3000/users \
+    -H 'content-type: application/json' -d '{"name":"","age":"x"}'
+{"error":"Invalid body","in":"body","issues":[{"message":"Too small: expected string to have >=1 characters","path":["name"]},{"message":"Invalid input: expected number, received string","path":["age"]}]}
+```
+
+A request whose content type is not JSON gets
+`415 {"error":"Unsupported Media Type"}`. Malformed JSON sent with a JSON
+content type is a `400 Invalid body` (the issue is "Body is not valid JSON").
+See [Validation](./validation) for the details.
+
+## Splitting routes into files
+
+When an app grows, put its routes in modules. The recommended form: a module
+exports a function that registers routes on a value, and types its parameter
+with `typeof` of the value it is attached to. The routes then see exactly the
+context of that value.
+
+::: code-group
+
+```ts [app.ts]
 import { createKori } from '@korix/kori';
-import { startNodejsServer } from '@korix/nodejs-server';
-import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
-import {
-  stdRequestSchema,
-  stdResponseSchema,
-  enableStdRequestAndResponseValidation,
-} from '@korix/std-schema-adapter';
-import { stdSchemaOpenApiPlugin } from '@korix/std-schema-openapi-plugin';
+import { stdSchemaValidator } from '@korix/std-schema-adapter';
+
+export const app = createKori({ validator: stdSchemaValidator() });
+
+// Every route under /api gets a request id.
+export const api = app
+  .prefix('/api')
+  .onRequest((ctx) => ctx.withReq({ requestId: crypto.randomUUID() }));
+```
+
+```ts [users.ts]
 import { z } from 'zod';
 
-const CreateUserSchema = z.object({
-  name: z.string().min(1),
-  age: z.number().int().min(0).optional(),
-});
+import { type api } from './app.js';
 
-const UserResponseSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  age: z.number().optional(),
-  createdAt: z.string(),
-});
+const User = z.object({ id: z.string(), name: z.string() });
 
-const app = createKori({
-  ...enableStdRequestAndResponseValidation(),
-})
-  .applyPlugin(
-    stdSchemaOpenApiPlugin({
-      info: { title: 'My API', version: '1.0.0' },
-    }),
-  )
-  .applyPlugin(swaggerUiPlugin());
-
-app.post('/users', {
-  requestSchema: stdRequestSchema({ body: CreateUserSchema }),
-  responseSchema: stdResponseSchema({ '201': UserResponseSchema }),
-  handler: (ctx) => {
-    const { name, age } = ctx.req.validatedBody();
-
-    return ctx.res.status(201).json({
-      id: '42',
-      name,
-      age,
-      createdAt: new Date().toISOString(),
-    });
-  },
-});
-
-await startNodejsServer(app, { port: 3000 });
+export function userRoutes(r: typeof api) {
+  r.get('/users/:id', {
+    responseSchema: { '200': User },
+    handler: (ctx) => {
+      ctx.log().info('get user', { requestId: ctx.req.requestId });
+      return ctx.res.reply(200, { id: ctx.req.param('id'), name: 'Mitz' });
+    },
+  });
+}
 ```
 
-Visit `http://localhost:3000/docs` for interactive documentation!
+```ts [main.ts]
+import { serve } from '@korix/nodejs-server';
+
+import { api, app } from './app.js';
+import { userRoutes } from './users.js';
+
+userRoutes(api);
+
+await serve(app, { port: 3000 });
+```
+
+:::
+
+In `users.ts`, `ctx.req.requestId` is typed and `ctx.req.param('id')` knows the
+path. If `userRoutes` were called with `app` instead of `api`, the call would
+not compile, because `app` does not run the step that adds `requestId`.
+
+`app.ts` holds the values and `main.ts` wires them up, so no module imports a
+module that imports it back.
+
+## Short forms
+
+For a few routes, the inline forms are enough and stay fully typed:
+
+```ts
+import { createKori } from '@korix/kori';
+
+const app = createKori();
+
+// A route on the app value.
+app.get('/', (ctx) => ctx.res.text('Hello'));
+
+// A step and its routes in one chain.
+app
+  .onRequest((ctx) => ctx.withReq({ startedAt: Date.now() }))
+  .get('/time', (ctx) => ctx.res.json({ startedAt: ctx.req.startedAt }))
+  .get('/ping', (ctx) => ctx.res.text('pong'));
+```
+
+Route methods return the value they were called on, so routes can be chained.
+
+## Next steps
+
+- [Values and Steps](./values-and-steps): how values, steps and typed context
+  fit together
+- [Routing](./routing), [Validation](./validation), [Errors](./errors)
+- [OpenAPI](./openapi): a document and Swagger UI from the same schemas

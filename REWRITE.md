@@ -13,8 +13,7 @@ These packages are marked `"private": true` (their `description` says so) and mu
 - `@korix/cors` (new in PR 9)
 - `@korix/eslint-plugin` (new in PR 10)
 
-Packages are rebuilt on the new core one PR at a time; until its PR, a package's scripts skip build/typecheck/lint/test
-and oxlint ignores it. Rebuilt so far (scripts and lint back on, still private):
+Every package has been rebuilt on the new core (scripts and lint on, still private):
 
 - `@korix/kori` (PR 2)
 - `@korix/std-schema-adapter` (PR 3: `stdSchemaValidator()` for `createKori({ validator })`)

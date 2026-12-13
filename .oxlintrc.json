@@ -19,10 +19,7 @@
     "packages/openapi-swagger-ui-plugin/scripts/**",
     ".baseline",
     "bench/**",
-    "packages/eslint-plugin/tests/fixtures/**",
-    // Rewrite pending: these packages still use the old core API and are rebuilt in later PRs.
-    // Their package.json scripts skip build/typecheck/lint/test until then. Remove each line with its PR.
-    "packages/example/**" // PR 11
+    "packages/eslint-plugin/tests/fixtures/**"
   ],
   "rules": {
     "constructor-super": "error",

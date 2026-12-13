@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { checkBarrelInternal, checkSize, syncVersion } from './command/index.js';
+import { checkBarrelInternal, checkDocs, checkSize, syncVersion } from './command/index.js';
 
 function printUsage(): void {
   console.log('Usage: ks <command>');
@@ -9,6 +9,7 @@ function printUsage(): void {
     '  sync-version [file-path]    Sync version to TypeScript file (path relative to src/, default: version.ts)',
   );
   console.log('  check-barrel-internal       Fail if barrel files export @internal/@packageInternal symbols');
+  console.log('  check-docs                  Type-check the TypeScript code blocks of the docs and READMEs');
   console.log(
     '  check-size                  Report code lines against size-limits.json; fail on node: imports in core',
   );
@@ -26,6 +27,11 @@ async function main(): Promise<void> {
 
     case 'check-barrel-internal': {
       checkBarrelInternal();
+      break;
+    }
+
+    case 'check-docs': {
+      checkDocs();
       break;
     }
 

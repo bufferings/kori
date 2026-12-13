@@ -1,449 +1,225 @@
-# OpenAPI Integration
+# OpenAPI
 
-Generate interactive API documentation automatically from your schemas. Kori's extensible OpenAPI system keeps your documentation perfectly synchronized with your validation schemas. Using Standard JSON Schema, Kori supports multiple schema libraries including Zod, Valibot, and ArkType.
-
-This guide uses Zod for examples, but the same patterns work with any Standard JSON Schema compliant library.
-
-## Generated OpenAPI
-
-- OpenAPI version: 3.1.0
-- JSON Schema version: draft-2020-12
-
-## Supported Libraries
-
-| Library                        | Version | Notes                                    |
-| ------------------------------ | ------- | ---------------------------------------- |
-| [Zod](https://zod.dev)         | 4.2+    |                                          |
-| [ArkType](https://arktype.io)  | 2.1.28+ |                                          |
-| [Valibot](https://valibot.dev) | 1.2+    | Requires `@valibot/to-json-schema` v1.5+ |
-
-See [Standard JSON Schema](https://standardschema.dev/json-schema#what-schema-libraries-support-this-spec) for the full list of compliant libraries.
-
-> Note: OpenAPI generation requires higher library versions than basic validation because it depends on Standard JSON Schema export features that were stabilized in later releases.
-
-## Setup
-
-Install the OpenAPI integration plugins:
+The schemas that validate a route also describe it. The OpenAPI plugin builds an
+[OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.0) document from every route of
+the app, and the Swagger UI plugin serves a page to browse it.
 
 ```bash
 npm install @korix/std-schema-openapi-plugin @korix/openapi-swagger-ui-plugin
 ```
 
-Add two plugins to your Kori application:
-
-```typescript
-import { createKori } from '@korix/kori';
-import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
-import {
-  stdRequestSchema,
-  stdResponseSchema,
-  enableStdRequestValidation,
-} from '@korix/std-schema-adapter';
-import {
-  stdSchemaOpenApiPlugin,
-  openApiMeta,
-} from '@korix/std-schema-openapi-plugin';
-
-const app = createKori({
-  ...enableStdRequestValidation(),
-})
-  // Generate OpenAPI specification from schemas
-  .applyPlugin(
-    stdSchemaOpenApiPlugin({
-      info: {
-        title: 'My API',
-        version: '1.0.0',
-        description: 'A beautiful API built with Kori',
-      },
-    }),
-  )
-  // Serve interactive documentation UI
-  .applyPlugin(
-    swaggerUiPlugin({
-      path: '/docs',
-      title: 'My API Documentation',
-    }),
-  );
-```
-
-Start your server and visit `http://localhost:3000/docs` to see the interactive documentation!
-
-## Basic Example
-
-Your validation schemas automatically become documentation:
-
-```typescript
+```ts
+import { createKori, withResponses } from '@korix/kori';
+import { swaggerUi } from '@korix/openapi-swagger-ui-plugin';
+import { stdSchemaValidator } from '@korix/std-schema-adapter';
+import { stdSchemaOpenApi } from '@korix/std-schema-openapi-plugin';
 import { z } from 'zod';
 
-// Define schema with OpenAPI metadata
-const UserSchema = z.object({
-  name: z.string().min(1).meta({
-    description: 'User full name',
-    example: 'John Doe',
-  }),
-  age: z.number().int().min(0).meta({
-    description: 'User age',
-    example: 30,
-  }),
-});
+const ErrorBody = z.object({ error: z.string() }).meta({ id: 'Error' });
+const User = z
+  .object({ id: z.string(), name: z.string() })
+  .meta({ id: 'User' });
 
-const UserResponseSchema = z.object({
-  user: UserSchema,
-  message: z.string(),
-});
-
-// Add to your route
-app.post('/users', {
-  pluginMeta: openApiMeta({
-    summary: 'Create user',
-    description: 'Creates a new user account',
-    tags: ['Users'],
-  }),
-  requestSchema: stdRequestSchema({
-    body: UserSchema,
-  }),
-  responseSchema: stdResponseSchema({
-    '201': UserResponseSchema,
-  }),
-  handler: (ctx) => {
-    const user = ctx.req.validatedBody();
-    return ctx.res.status(201).json({
-      user,
-      message: 'User created successfully!',
-    });
-  },
-});
-```
-
-## Schema Documentation
-
-### Request Parameters
-
-Document all types of request parameters:
-
-```typescript
-app.get('/products/:id', {
-  pluginMeta: openApiMeta({
-    summary: 'Get product by ID',
-    description: 'Retrieve detailed product information',
-    tags: ['Products'],
-  }),
-  requestSchema: stdRequestSchema({
-    params: z.object({
-      id: z.string().regex(/^\d+$/).transform(Number).meta({
-        description: 'Product ID',
-        example: '123',
-      }),
-    }),
-    queries: z.object({
-      include: z
-        .array(z.string())
-        .optional()
-        .meta({
-          description: 'Fields to include in response',
-          example: ['reviews', 'images'],
-        }),
-      sort: z.enum(['name', 'price', 'created']).default('name').meta({
-        description: 'Sort order',
-        example: 'price',
-      }),
-    }),
-    headers: z.object({
-      'x-api-version': z.enum(['1.0', '2.0']).optional().meta({
-        description: 'API version to use',
-        example: '2.0',
-      }),
-    }),
-  }),
-  responseSchema: stdResponseSchema({
-    '200': z.object({
-      id: z.number(),
-      name: z.string(),
-      price: z.number(),
-    }),
-  }),
-  handler: (ctx) => {
-    const { id } = ctx.req.validatedParams();
-    const queries = ctx.req.validatedQueries();
-    const headers = ctx.req.validatedHeaders();
-
-    // Your logic here...
-  },
-});
-```
-
-### Response Documentation
-
-Document different response scenarios:
-
-```typescript
-import { stdResponseSchema } from '@korix/std-schema-adapter';
-
-const ProductSchema = z.object({
-  id: z.number(),
-  name: z.string(),
-  price: z.number(),
-  category: z.enum(['electronics', 'books', 'clothing']),
-});
-
-const ErrorSchema = z.object({
-  error: z.object({
-    type: z.string(),
-    message: z.string(),
-  }),
-});
-
-app.get('/products/:id', {
-  pluginMeta: openApiMeta({
-    summary: 'Get product by ID',
-    tags: ['Products'],
-  }),
-  requestSchema: stdRequestSchema({
-    params: z.object({
-      id: z.string().regex(/^\d+$/).transform(Number),
-    }),
-  }),
-  responseSchema: stdResponseSchema({
-    '200': ProductSchema,
-    '404': ErrorSchema,
-    '500': ErrorSchema,
-  }),
-  handler: (ctx) => {
-    const { id } = ctx.req.validatedParams();
-
-    if (id === 999) {
-      return ctx.res.status(404).json({
-        error: 'Not Found',
-        message: 'Product not found',
-      });
+const requireUser = withResponses(
+  (ctx) => {
+    // demo only: verify a real token or session here
+    const userId = ctx.req.header('x-user-id');
+    if (!userId) {
+      return ctx.res.reply(401, { error: 'Sign in first' });
     }
-
-    return ctx.res.json({
-      id,
-      name: 'Sample Product',
-      price: 99.99,
-      category: 'electronics',
-    });
+    return ctx.withReq({ userId });
   },
-});
-```
+  { '401': ErrorBody },
+);
 
-### How Schemas Are Converted
+const app = createKori({ validator: stdSchemaValidator() });
+app.applyPlugin(
+  stdSchemaOpenApi({ info: { title: 'Users API', version: '1.0.0' } }),
+);
+app.applyPlugin(swaggerUi({ title: 'Users API' }));
 
-- **Requests describe what the schema accepts; responses describe what it produces.** A field with `.default()` is optional in a request body but always present in a response, and a request schema with `.transform()` documents the type the client sends (for example a string query that you transform to a number).
-- **Named schemas become components.** A schema with an id (for example Zod's `.meta({ id: 'User' })`) is placed in `components.schemas` and referenced with `$ref`. When the request and response sides of one named schema differ, the second one gets a suffix such as `UserInput`.
-
-## Complete Integration Example
-
-Here's a comprehensive example showing validation and documentation working together:
-
-```typescript
-const ProductCreateSchema = z.object({
-  name: z.string().min(1).max(100).meta({
-    description: 'Product name',
-    example: 'Wireless Headphones',
-  }),
-  price: z.number().positive().meta({
-    description: 'Product price in USD',
-    example: 99.99,
-  }),
-  category: z.enum(['electronics', 'books', 'clothing']).meta({
-    description: 'Product category',
-    example: 'electronics',
-  }),
-  tags: z
-    .array(z.string())
-    .optional()
-    .meta({
-      description: 'Product tags',
-      example: ['wireless', 'audio', 'bluetooth'],
-    }),
-});
-
-app.post('/products', {
-  pluginMeta: openApiMeta({
-    summary: 'Create product',
-    description: 'Create a new product with validation',
-    tags: ['Products'],
-    operationId: 'createProduct',
-  }),
-  requestSchema: stdRequestSchema({
-    body: ProductCreateSchema,
-    headers: z.object({
-      'x-client-id': z.string().min(1).meta({
-        description: 'Client identifier',
-        example: 'mobile-app-v1.2',
-      }),
-    }),
-  }),
-  responseSchema: stdResponseSchema({
-    '201': z.object({
-      id: z.number(),
-      name: z.string(),
-      price: z.number(),
-      category: z.string(),
-      createdAt: z.string(),
-    }),
-    '400': z.object({
-      error: z.string(),
-      details: z.array(z.string()),
-    }),
-  }),
-  handler: (ctx) => {
-    const product = ctx.req.validatedBody();
-    const headers = ctx.req.validatedHeaders();
-
-    const newProduct = {
-      id: Math.floor(Math.random() * 10000),
-      ...product,
-      createdAt: new Date().toISOString(),
-    };
-
-    return ctx.res.status(201).json(newProduct);
+app.onRequest(requireUser).get('/users/:id', {
+  meta: {
+    openapi: { summary: 'Get a user', tags: ['users'], operationId: 'getUser' },
   },
+  requestSchema: { params: z.object({ id: z.string() }) },
+  responseSchema: { '200': User, '404': ErrorBody },
+  handler: (ctx) =>
+    ctx.res.reply(200, { id: ctx.req.validatedParams().id, name: 'Mitz' }),
 });
 ```
 
-## Plugin Configuration
+- `GET /openapi.json` answers the document. It is built at the first request
+  and cached.
+- `GET /docs` answers Swagger UI for it. The Swagger UI files are bundled in the
+  package and served by the plugin; no CDN is used.
 
-### Standard Schema OpenAPI Plugin
+The OpenAPI and Swagger UI plugins only register routes, so they can be applied
+as statements.
 
-The Standard Schema OpenAPI plugin uses the Standard JSON Schema specification to convert schemas to JSON Schema format. This allows support for multiple schema libraries including Zod, Valibot, and ArkType. The generated OpenAPI documentation depends on the JSON Schema capabilities of your chosen schema library.
+## What goes into the document
 
-Configure the OpenAPI specification:
+For `GET /users/:id` above, the document has:
 
-```typescript
-stdSchemaOpenApiPlugin({
-  info: {
-    title: 'My API',
-    version: '1.0.0',
-    description: 'API documentation',
-  },
-  servers: [
-    { url: 'https://api.example.com', description: 'Production' },
-    { url: 'http://localhost:3000', description: 'Development' },
-  ],
-  // Default endpoint for JSON spec
-  documentPath: '/openapi.json',
-});
+```json
+{
+  "/users/{id}": {
+    "get": {
+      "summary": "Get a user",
+      "tags": ["users"],
+      "operationId": "getUser",
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string" }
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "OK",
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/User" }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Error" }
+            }
+          }
+        },
+        "404": {
+          "description": "Not Found",
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Error" }
+            }
+          }
+        }
+      }
+    }
+  }
+}
 ```
 
-### Security
+- **Parameters** come from the path and from the `params` and `query` schemas;
+  the **request body** from the `body` schema (its input form).
+- **Responses** come from the route's `responseSchema` **and from the statuses
+  its steps declare** with `withResponses`: the 401 above is declared by
+  `requireUser`, not by the route. A guard written once is documented on every
+  route that runs it.
+- Schemas with an id (Zod's `.meta({ id })`) become `components.schemas` and
+  are referenced with `$ref`.
+- A route with no declared status gets `default: Undocumented`. `HEAD` is not
+  listed; an `app.options` route is.
 
-Declare security schemes and the requirements that apply to every operation. A route can override them with `openApiMeta({ security })`; `[]` marks it as public.
+## meta.openapi
 
-```typescript
-stdSchemaOpenApiPlugin({
-  info: { title: 'My API', version: '1.0.0' },
-  securitySchemes: {
-    bearerAuth: { type: 'http', scheme: 'bearer' },
-  },
-  security: [{ bearerAuth: [] }],
-});
+`meta.openapi` on a route is copied onto its operation: `summary`,
+`description`, `tags`, `operationId`, `deprecated` and `security`.
+`meta: { openapi: false }` leaves a route out of the document (the Swagger UI
+routes use it):
 
-app.get('/health', {
-  pluginMeta: openApiMeta({ security: [] }),
-  handler: (ctx) => ctx.res.json({ ok: true }),
-});
-```
-
-This only describes the API. Checking credentials is still up to your handlers or hooks.
-
-Responses without a `description` get the standard reason phrase for their status code (for example `Conflict` for 409) or the range name for `4XX`-style keys.
-
-### Swagger UI Plugin
-
-Configure the documentation interface:
-
-```typescript
-swaggerUiPlugin({
-  // UI endpoint path
-  path: '/docs',
-  // Page title
-  title: 'API Documentation',
-});
-```
-
-## Integration with Validation
-
-OpenAPI documentation works seamlessly with your existing validation:
-
-- Runtime validation ensures requests match documentation
-- Type safety throughout your application
-- Documentation automatically updates when schemas change
-- Schema definitions are always in sync with validation rules
-
-The same schema powers both validation and documentation, eliminating the possibility of documentation drift.
-
-## Documentation-Only Mode
-
-You can generate OpenAPI documentation without runtime validation. This is useful when you want API documentation but handle validation differently:
-
-```typescript
+```ts
 import { createKori } from '@korix/kori';
-import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
-import { stdRequestSchema, stdResponseSchema } from '@korix/std-schema-adapter';
-import {
-  stdSchemaOpenApiPlugin,
-  openApiMeta,
-} from '@korix/std-schema-openapi-plugin';
-import { z } from 'zod';
 
-// No requestValidator or responseValidator
-const app = createKori()
-  .applyPlugin(
-    stdSchemaOpenApiPlugin({
-      info: {
-        title: 'My API',
-        version: '1.0.0',
-        description: 'API with documentation only',
-      },
-    }),
-  )
-  .applyPlugin(
-    swaggerUiPlugin({
-      path: '/docs',
-    }),
-  );
+const app = createKori();
 
-// Schema is used for documentation only, not validation
-app.post('/users', {
-  pluginMeta: openApiMeta({
-    summary: 'Create user',
-    tags: ['Users'],
-  }),
-  requestSchema: stdRequestSchema({
-    body: z.object({
-      name: z.string().meta({ description: 'User name' }),
-      email: z.string().email().meta({ description: 'User email' }),
-    }),
-  }),
-  responseSchema: stdResponseSchema({
-    '201': z.object({
-      id: z.number(),
-      name: z.string(),
-      email: z.string(),
-    }),
-  }),
-  handler: async (ctx) => {
-    // Handle request without automatic validation
-    const body = await ctx.req.bodyJson(); // Returns unknown, not validated
-
-    // Your custom validation logic here
-
-    return ctx.res.status(201).json({
-      id: 123,
-      name: 'John',
-      email: 'john@example.com',
-    });
-  },
+app.get('/internal/metrics', {
+  meta: { openapi: false },
+  handler: (ctx) => ctx.res.text('ok'),
 });
 ```
 
-In this mode:
+## Options
 
-- `ctx.req.validatedBody()` is not available
-- Use `ctx.req.bodyJson()`, `ctx.req.params()`, etc. for raw data
-- Implement your own validation logic if needed
-- OpenAPI documentation is still generated from schemas
-- Interactive documentation is available at `/docs`
+```ts
+import { stdSchemaOpenApi } from '@korix/std-schema-openapi-plugin';
+
+const openApi = stdSchemaOpenApi({
+  info: { title: 'Users API', version: '1.0.0' },
+  servers: [{ url: 'https://api.example.com' }],
+  path: '/openapi.json', // where the document is served
+  components: {
+    securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } },
+  },
+  exclude: (route) => route.path.startsWith('/internal'),
+});
+```
+
+`swaggerUi({ path, openApiPath, title })` defaults to `/docs`,
+`/openapi.json` and `API Docs`. Both plugins' paths are relative to where they
+are applied: `app.prefix('/api').applyPlugin(swaggerUi())` serves `/api/docs`
+for `/api/openapi.json`.
+
+## With requireOneOf {#with-require-one-of}
+
+[`requireOneOf`](./http#require-one-of) checks the plugins' routes too, so
+`ready()` fails until they are listed in `public`: the document, the Swagger UI
+page and each of its asset files.
+
+```ts
+import { createKori, type Ctx, requireOneOf } from '@korix/kori';
+import { swaggerUi } from '@korix/openapi-swagger-ui-plugin';
+import { stdSchemaOpenApi } from '@korix/std-schema-openapi-plugin';
+
+function requireUser(ctx: Ctx<object, object>) {
+  // demo only: verify a real token or session here
+  if (!ctx.req.header('authorization')) {
+    return ctx.res.unauthorized();
+  }
+}
+
+const docsRoutes = [
+  'GET /openapi.json',
+  'GET /docs',
+  'GET /docs/swagger-ui.css',
+  'GET /docs/swagger-ui-bundle.js',
+  'GET /docs/swagger-ui-standalone-preset.js',
+];
+
+const app = createKori().onStart(
+  requireOneOf([requireUser], { public: docsRoutes }),
+);
+app.applyPlugin(
+  stdSchemaOpenApi({ info: { title: 'Users API', version: '1.0.0' } }),
+);
+app.applyPlugin(swaggerUi());
+
+app.onRequest(requireUser).get('/me', (ctx) => ctx.res.text('ok'));
+```
+
+With another `path` or a prefix, list the paths as served. `ready()`'s error
+names each route that is missing, and `(await app.ready()).routes()` lists every
+route of an app that starts.
+
+## Other schema libraries
+
+`stdSchemaOpenApi` converts schemas with
+[Standard JSON Schema](https://standardschema.dev/), which Zod 4 and ArkType
+provide. A schema it cannot convert is documented as `{}`, with a warning in the
+log. For another library, use `openApi` from `@korix/openapi-plugin` with your
+own converter:
+
+```ts
+import { type StandardSchema } from '@korix/kori';
+import { openApi } from '@korix/openapi-plugin';
+
+declare function toJsonSchema(
+  schema: StandardSchema,
+  io: 'input' | 'output',
+): object | undefined;
+
+const plugin = openApi({
+  info: { title: 'Users API', version: '1.0.0' },
+  converter: {
+    // io: 'input' for parameters and request bodies, 'output' for responses
+    toJsonSchema: (schema, io) => toJsonSchema(schema, io),
+  },
+});
+```

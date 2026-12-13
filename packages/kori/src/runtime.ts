@@ -476,18 +476,22 @@ const failed = (fn: StepOp['fn'], ctx: object): unknown => {
 
 // Runtime response check. reply() remembers its body so it need not be re-parsed.
 const REPLIED = new WeakMap<Response, unknown>();
+const LOGGED = new WeakSet<object>();
 type Check = { where: string; isHead: boolean; rt: Runtime; log: () => Logger; any?: boolean | undefined };
 // Status (c.any: an undeclared status passes unchecked); the body only when it is JSON. No body is checked as
-// `undefined` (fails a schema that needs one), except on statuses that never carry one and for HEAD. 'strict': a mismatch throws (500), a valid body is sent as the
-// schema output. 'log': a mismatch is logged, and the handler's response is always sent unchanged.
+// `undefined` (fails a schema that needs one), except on statuses that never carry one and for HEAD. A mismatch is
+// always logged. 'strict': it then throws (onErrors in scope, else 500), a valid body is sent as the schema output.
+// 'log': the handler's response is always sent unchanged.
 async function checkResponse(out: Response, rs: Record<string, StandardSchema>, c: Check): Promise<Response> {
   const strict = c.rt.options.responseValidation !== 'log';
   const fail = (what: string, issues: unknown = [{ message: what.trim() }]) => {
     const msg = `Kori: ${c.where}${what}`;
+    c.log().error(msg, { route: c.where, status: out.status, issues }); // always, so an onError cannot hide it
     if (strict) {
-      throw new KoriError(msg);
+      const e = new KoriError(msg);
+      LOGGED.add(e); // already logged: the 500 fallback does not log it again
+      throw e;
     }
-    c.log().error(msg, { route: c.where, status: out.status, issues });
     return out;
   };
   const schema = rs[String(out.status)];
@@ -555,7 +559,9 @@ async function fallback(error: unknown, log: () => Logger, errors: KoriOptions['
   if (error instanceof HttpError) {
     return Response.json({ error: error.message, ...error.details }, { status: error.status });
   }
-  log().error('unhandled error', { error: describeError(error) });
+  if (!(error instanceof KoriError && LOGGED.has(error))) {
+    log().error('unhandled error', { error: describeError(error) });
+  }
   const on500 = errors?.[500];
   return on500 ? guarded(() => on500(error, raw), log) : res.internalError();
 }

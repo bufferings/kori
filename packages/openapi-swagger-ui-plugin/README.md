@@ -3,6 +3,11 @@
 Serves [Swagger UI](https://swagger.io/tools/swagger-ui/) for the OpenAPI document of a Kori app. The Swagger UI files
 are bundled in the package (from `swagger-ui-dist`) and served by the plugin; no CDN is used.
 
+<!-- docs-check prelude
+import { type KoriValidator } from '@korix/kori';
+declare const validator: KoriValidator;
+-->
+
 ```typescript
 import { createKori } from '@korix/kori';
 import { swaggerUi } from '@korix/openapi-swagger-ui-plugin';

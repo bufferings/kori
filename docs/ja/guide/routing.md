@@ -1,198 +1,116 @@
 # ルーティング
 
-Koriアプリケーションでルートを定義し、さまざまなURLパターンを処理する方法を学びます。Koriは[HonoのSmartRouter](https://hono.dev/docs/concepts/routers#smartrouter)をラップしているため、ルーティング動作は基本的にHonoと同じです。
+## メソッド
 
-## 基本的なルーティング
+値には、HTTPメソッドごとに `get`、`post`、`put`、`patch`、`delete`、`options` のメソッドがあります。どれもパスと、ハンドラーまたはルート定義（スキーマつき。[バリデーション](./validation) を参照）を受け取ります。
 
-Koriは一般的なHTTP動詞のための直感的なメソッドを提供します：
+```ts
+import { createKori } from '@korix/kori';
 
-```typescript
 const app = createKori();
 
-// GETルート
-app.get('/users', (ctx) => {
-  const users = [
-    { id: 1, name: 'Alice' },
-    { id: 2, name: 'Bob' },
-  ];
-  return ctx.res.json({ users });
-});
-
-// POSTルート
-app.post('/users', async (ctx) => {
-  const body = await ctx.req.bodyJson();
-  const newUser = createUser(body);
-  return ctx.res.json({ user: newUser });
-});
-
-// PUTルート
-app.put('/users/:id', async (ctx) => {
-  const id = ctx.req.param('id');
-  const body = await ctx.req.bodyJson();
-  const user = await updateUser(id, body);
-  return ctx.res.json({ user });
-});
-
-// DELETEルート
-app.delete('/users/:id', async (ctx) => {
-  const id = ctx.req.param('id');
-  await deleteUser(id);
-  return ctx.res.empty();
-});
-
-// PATCHルート
-app.patch('/users/:id', async (ctx) => {
-  const id = ctx.req.param('id');
-  const body = await ctx.req.bodyJson();
-  const user = await partialUpdateUser(id, body);
-  return ctx.res.json({ user });
-});
+app.get('/items', (ctx) => ctx.res.json([]));
+app.post('/items', (ctx) => ctx.res.json({ created: true }, 201));
+app.put('/items/:id', (ctx) => ctx.res.empty());
+app.patch('/items/:id', (ctx) => ctx.res.empty());
+app.delete('/items/:id', (ctx) => ctx.res.empty());
+app.options('/items', (ctx) =>
+  ctx.res.empty(204, { allow: 'GET, POST, OPTIONS' }),
+);
 ```
 
-Koriは`.head()`と`.options()`メソッドもサポートしており、HEADとOPTIONSリクエストを処理できます。
+ハンドラーは `Response` を返します。よく使うレスポンスは `ctx.res` で作れます。
+
+| ヘルパー                                                               | レスポンス                                    |
+| ---------------------------------------------------------------------- | --------------------------------------------- |
+| `json(body, status?, headers?)`                                        | JSON（`application/json`）、デフォルトは200   |
+| `text(body, status?, headers?)`                                        | `text/plain; charset=utf-8`、デフォルトは200  |
+| `empty(status?, headers?)`                                             | ボディなし、デフォルトは204                   |
+| `redirect(location, status?)`                                          | リダイレクト、デフォルトは302                 |
+| `withHeaders(response, headers)`                                       | ヘッダーを設定した `response` のコピー        |
+| `badRequest`, `unauthorized`, `forbidden`, `notFound`, `internalError` | そのステータスの `{ "error": message }`       |
+| `reply(status, body)`                                                  | `responseSchema` で宣言したステータスとボディ |
+
+`new Response(stream)` のように、どんな `Response` を返してもかまいません。
 
 ## パスパラメータ
 
-Koriは、より良いIDE支援のためにコンパイル時にパスパラメータ名を自動的に推論します：
+`:name` はパラメータ、`:name?` は省略できるパラメータ、`:name{regex}` はパターンに一致しなければならないパラメータです。`ctx.req.param(name)` の型はパスから決まります。パスにない名前はコンパイルが通らず、省略できるパラメータは `string | undefined` になります。
 
-```typescript
-// 単一パラメータ - TypeScriptは{ id: string }を推論
-app.get('/users/:id', (ctx) => {
-  // ctx.req.param('id')はstringとして型付け
-  const id = ctx.req.param('id');
-  return ctx.res.json({ userId: id });
+```ts
+import { createKori } from '@korix/kori';
+
+const app = createKori();
+
+app.get('/posts/:year/:slug?', (ctx) => {
+  const year: string = ctx.req.param('year');
+  const slug: string | undefined = ctx.req.param('slug');
+  return ctx.res.json({ year, slug });
 });
 
-// 複数パラメータ - 自動的に推論
-app.get('/users/:userId/posts/:postId', (ctx) => {
-  // ctx.req.params()は{ userId: string, postId: string }として型付け
-  const { userId, postId } = ctx.req.params();
-  return ctx.res.json({
-    userId, // string
-    postId, // string
-    message: `Post ${postId} by user ${userId}`,
-  });
-});
-
-// オプションパラメータ（?を使用）
-app.get('/search/:query/:page?', (ctx) => {
-  // ctx.req.params()は{ query: string, page?: string }として型付け
-  const { query, page } = ctx.req.params();
-  const pageNumber = page ? parseInt(page) : 1;
-  return ctx.res.json({ query, page: pageNumber });
-});
-
-// カスタム正規表現パターン
-app.get('/files/:id{[0-9]+}', (ctx) => {
-  // ctx.req.param('id')はstringとして型付け
-  const id = ctx.req.param('id'); // idは数字のみにマッチ
-  return ctx.res.json({ fileId: id });
-});
+app.get('/files/:name{[a-z]+\\.txt}', (ctx) =>
+  ctx.res.text(ctx.req.param('name')),
+);
 ```
 
-型推論は、コンパイル時にルート文字列を解析してパラメータ名を抽出することで動作し、タイプミスを防ぎ、IDE自動補完を改善します。
+パラメータの値はデコード済みの文字列です（`/orgs/a%20b` なら `a b`）。数値に変換したりチェックしたりするには、`params` スキーマを使います（[バリデーション](./validation) を参照）。
 
-型推論は、ルートパスを文字列リテラルとしてルートメソッドに直接渡す場合にのみ機能します。以下の場合は機能しません：
+リクエストのそのほかの部分：
 
-- 変数で定義されたルート：`const path = '/users/:id'; app.get(path, ...)`
-- 親ルートからのパスパラメータ（`createChild`プレフィックスで定義）
+| メンバー                              | 得られるもの                                  |
+| ------------------------------------- | --------------------------------------------- |
+| `ctx.req.params()`                    | すべてのパスパラメータ                        |
+| `ctx.req.query(name)`, `queries()`    | クエリの値、キーごとの `string[]` で全部      |
+| `ctx.req.header(name)`, `headers()`   | ヘッダー、すべてのヘッダー                    |
+| `ctx.req.bodyJson()`, `bodyText()`    | ボディ（読み込みは一度だけで、共有される）    |
+| `ctx.req.method()`, `path()`, `url()` | メソッド、デコード済みのパス、`URL`           |
+| `ctx.req.pathTemplate()`              | ルートのパス（`/orgs/:org/members/:id` など） |
+| `ctx.req.raw()`                       | `Request`                                     |
 
-これらのパラメータは実行時には取得可能ですが、補完は効かず型は `string | undefined` になります。
+## プレフィックス
 
-### 個別パラメータへのアクセス
+`prefix(path)` は、ルートが `path` で始まる値を返します。プレフィックスに含まれるパラメータも、その下のルートで自分のパラメータと同じように型が付きます。
 
-1つのパラメータだけが必要な場合は、`param(name)`を使用するとコードがすっきりします：
+```ts
+import { createKori } from '@korix/kori';
 
-```typescript
-app.get('/users/:id', (ctx) => {
-  // シンプルで直接的
-  const id = ctx.req.param('id');
-  return ctx.res.json({ userId: id });
-});
+const app = createKori();
+const org = app.prefix('/orgs/:org');
+
+org.get('/members/:id', (ctx) =>
+  ctx.res.json({ org: ctx.req.param('org'), id: ctx.req.param('id') }),
+);
 ```
 
-複数のパラメータの場合は、`params()`と分割代入を使用：
+プレフィックスもほかと同じただの値です。そのあとに足したステップは、そのプレフィックスのルートにだけ効きます。[値とステップ](./values-and-steps) を参照してください。
 
-```typescript
-app.get('/users/:userId/posts/:postId', (ctx) => {
-  const { userId, postId } = ctx.req.params();
-  return ctx.res.json({ userId, postId });
-});
+## マッチング
+
+- 2つのルートがマッチするときは、先に登録したほうが使われます。
+- 末尾のスラッシュは無視されます。`/users/42/` は `/users/:id` にマッチします。
+- パーセントエンコーディングが壊れているパスには `400 {"error":"Malformed percent-encoding in path"}` を返します。
+
+## Not found
+
+どのルートにもマッチしないリクエストには `404 {"error":"Not Found"}` を返します。自分で応答するには、値に `notFound(handler)` を登録します。そのリクエストはその値のチェーンを通るので、そこにあるステップ（ログや、`onResponse` で付けるCORSヘッダーなど）は404にも効きます。
+
+```ts
+import { createKori } from '@korix/kori';
+
+const app = createKori().onResponse((ctx, response) =>
+  ctx.res.withHeaders(response, { 'x-app': 'demo' }),
+);
+
+app.notFound((ctx) =>
+  ctx.res.json(
+    { error: `No route for ${ctx.req.method()} ${ctx.req.path()}` },
+    404,
+  ),
+);
 ```
 
-## ルートグループと子ルート
+`notFound` はアプリにひとつだけ登録できます。登録しない場合は、`createKori` の `errors[404]` オプションで404のボディを決められます。こちらはチェーンを通りません（[エラー](./errors) を参照）。パスはルートにマッチしてもメソッドが違うリクエストも、404になります。
 
-`createChild()`を使用してモジュラーなルートグループを作成：
+## HEAD と OPTIONS
 
-```typescript
-// API v1ルートを作成
-const apiV1 = app.createChild({
-  prefix: '/api/v1',
-  configure: (k) =>
-    k
-      .get('/status', (ctx) => {
-        return ctx.res.json({ version: 'v1', status: 'stable' });
-      })
-      .get('/users', (ctx) => {
-        return ctx.res.json({ users: getUsersV1() });
-      }),
-});
-
-// 異なる動作を持つAPI v2ルートを作成
-const apiV2 = app.createChild({
-  prefix: '/api/v2',
-  configure: (k) =>
-    k
-      .onRequest((ctx) => {
-        // v2のみのリクエストログ
-        ctx.log().info('API v2 request', { path: ctx.req.url().pathname });
-      })
-      .get('/status', (ctx) => {
-        return ctx.res.json({
-          version: 'v2',
-          status: 'beta',
-          features: ['enhanced-validation', 'better-errors'],
-        });
-      })
-      .get('/users', (ctx) => {
-        return ctx.res.json({ users: getUsersV2() });
-      }),
-});
-
-// 認証付きの管理者ルート
-const adminRoutes = app.createChild({
-  prefix: '/admin',
-  configure: (k) =>
-    k
-      .onRequest((ctx) => {
-        const token = ctx.req.header('authorization')?.replace('Bearer ', '');
-        if (!token || !isValidAdminToken(token)) {
-          return ctx.res.unauthorized({ message: 'Admin access required' });
-        }
-        return ctx.withReq({ isAdmin: true });
-      })
-      .get('/dashboard', (ctx) => {
-        return ctx.res.json({ dashboard: 'admin data' });
-      }),
-});
-```
-
-## ルート登録順序
-
-ルートは登録された順序でマッチします。より具体的なルートは、より一般的なものよりも前に定義する必要があります：
-
-```typescript
-// 正しい：具体的なルートを最初に
-app.get('/users/me', (ctx) => {
-  return ctx.res.json({ user: getCurrentUser(ctx) });
-});
-
-app.get('/users/:id', (ctx) => {
-  const id = ctx.req.param('id');
-  return ctx.res.json({ user: getUserById(id) });
-});
-
-// 不正：これは決してマッチしない
-// app.get('/users/:id', handler);
-// app.get('/users/me', handler); // 決してマッチしない！
-```
+`HEAD` リクエストは、そのパスの `GET` ルートを実行し、ボディを除いたレスポンスを返します。`OPTIONS` には自動では応答しません。`app.options(path, handler)` のルートがあればそれを実行し、なければ404です。CORSのプリフライトには `@korix/cors` を使ってください（[HTTP](./http) を参照）。

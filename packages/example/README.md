@@ -1,34 +1,21 @@
-# Kori Examples
+# Kori examples
 
-Usage examples for the Kori web framework.
+Usage examples for Kori. Each example module only builds its app (`export const app`); `src/serve.ts` serves one on
+Node.js, and `tests/examples.test.ts` runs each through `(await app.ready()).fetch` without a server.
 
-## Getting Started Example
+| Example         | Files                                                           | Run                        | URL                                |
+| --------------- | --------------------------------------------------------------- | -------------------------- | ---------------------------------- |
+| Getting started | `src/getting-started.ts`                                        | `pnpm dev:getting-started` | http://localhost:3000/docs         |
+| Advanced usage  | `src/advanced-usage.ts`                                         | `pnpm dev:advanced-usage`  | http://localhost:3001/health       |
+| Routes module   | `src/routes-module/` (`app.ts`, `users.ts`, `me.ts`, `main.ts`) | `pnpm dev:routes-module`   | http://localhost:3002/api/users/u1 |
 
-A beginner-friendly guide covering basic concepts.
+- **Getting started**: routes with and without schemas, request validation, typed responses, an OpenAPI document and
+  Swagger UI.
+- **Advanced usage**: `onStart` with `withEnv`, a plugin, a guard declared with `withResponses`, `ctx.can.fail`,
+  `requireOneOf`, `onError`, the `errors` option, `notFound`, CORS and request-scoped logging.
+- **Routes module**: routes in their own files, typed with `typeof` of the value they attach to.
 
-File: `src/getting-started.ts`
-
-```bash
-pnpm dev:getting-started
-```
-
-Then open http://localhost:3000 in your browser.
-
-## Advanced Usage Example
-
-Comprehensive examples of advanced features.
-
-File: `src/advanced-usage.ts`
-
-```bash
-pnpm dev:advanced-usage
-```
-
-Then open http://localhost:3001 in your browser.
-
-## Learn More
-
-For more information about Kori, visit the [main documentation](../../README.md).
+See the [guide](https://bufferings.github.io/kori) for the concepts.
 
 ## License
 

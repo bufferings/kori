@@ -1,262 +1,158 @@
 # はじめる
 
-最初の型安全なAPIを構築する準備はできましたか？さっそく始めましょう！
+このページでは、バリデーションつきのルートをひとつ持つ小さなAPIを作ってNode.jsで動かし、そのあとルートを別ファイルに分けます。
 
-## クイックセットアップ（準備中！）
+## インストール
+
+KoriにはNode.js 22以降が必要です（Bun、Deno、Cloudflare Workersでも動きます。[ランタイム](./runtimes) を参照）。
 
 ```bash
-npm create kori-app my-api  # 🚧 準備中！
-cd my-api
-npm run dev
+npm install @korix/kori @korix/std-schema-adapter @korix/nodejs-server zod
+npm install -D typescript tsx
 ```
 
-APIが`http://localhost:3000`で動作しています
+KoriはTypeScriptで書かれていて、`strict: true` で使うのがおすすめです。
 
-## 基本的なAPI
+## 最初のアプリ
 
-最初のエンドポイントを作成して実行：
+::: code-group
 
-```typescript
+```ts [src/index.ts]
 import { createKori } from '@korix/kori';
-import { startNodejsServer } from '@korix/nodejs-server';
-
-const app = createKori();
-
-app.get('/hello', (ctx) => {
-  return ctx.res.text('Hello, Kori!');
-});
-
-await startNodejsServer(app, { port: 3000 });
-```
-
-APIが`http://localhost:3000/hello`で動作しています
-
-## リクエスト＆レスポンス
-
-さまざまなタイプのリクエストとレスポンスの処理：
-
-```typescript
-import { createKori } from '@korix/kori';
-
-const app = createKori();
-
-app.get('/users/:id', (ctx) => {
-  // パスパラメータ
-  const id = ctx.req.param('id');
-  return ctx.res.json({
-    id,
-    name: `User ${id}`,
-    active: true,
-  });
-});
-
-app.get('/info', (ctx) => {
-  // リクエスト/レスポンスヘッダー
-  const userAgent = ctx.req.header('user-agent');
-  return ctx.res.setHeader('x-custom', 'value').status(200).json({ userAgent });
-});
-
-export { app };
-```
-
-## ログ
-
-組み込まれた構造化ログでアプリケーションを監視：
-
-```typescript
-import { createKori } from '@korix/kori';
-
-const app = createKori().onStart((ctx) => {
-  // インスタンスレベルのログ（フック内）
-  ctx.log().info('Application initializing');
-});
-
-app.get('/hello', (ctx) => {
-  // リクエストレベルのログ（ハンドラー内）
-  ctx.log().info('Processing hello request');
-
-  return ctx.res.text('Hello, Kori!');
-});
-
-// アプリケーションレベルのログ（Koriコンテキスト外）
-app.log().info('Application will start');
-
-export { app };
-```
-
-- `app.log()` - アプリケーションレベルのロガー（Koriコンテキスト外）
-- `ctx.log()` - コンテキスト対応ロガー（Koriコンテキスト内：フックとハンドラー）
-
-サンプルログ出力：
-
-```log
-2025-10-13T17:52:18.186Z INFO  [app:instance] Application will start
-2025-10-13T17:52:18.187Z INFO  [app:instance] Application initializing
-2025-10-13T17:52:18.193Z INFO  [sys:instance] Kori server started at http://localhost:3000
-2025-10-13T17:52:26.795Z INFO  [app:request] Processing hello request
-```
-
-Koriは素早い開発のためにデフォルトでシンプルなコンソールロガーを提供します。実際のアプリケーションには、Pinoなどの高性能ロガーの使用を推奨します（公式アダプターは準備中です）。
-
-## フック
-
-初期化とリクエストライフサイクル処理を追加：
-
-```typescript
-import { createKori } from '@korix/kori';
-
-const app = createKori()
-  .onStart((ctx) => {
-    // アプリケーション開始時に一度実行
-    return ctx.withEnv({ applicationStartTime: new Date() });
-  })
-  .onRequest((ctx) => {
-    // 各リクエストハンドラーの前に実行
-    ctx.log().info(`${ctx.req.method()} ${ctx.req.url().pathname}`);
-
-    // ハンドラー完了後までレスポンスログを遅延
-    ctx.defer(() => {
-      ctx.log().info(`Response: ${ctx.res.getStatus()}`);
-    });
-  });
-
-app.get('/hello', (ctx) => {
-  // 環境拡張への型安全なアクセス
-  const uptime = Date.now() - ctx.env.applicationStartTime.getTime();
-  return ctx.res.text(`Hello, Kori! Uptime: ${uptime}ms`);
-});
-
-export { app };
-```
-
-## プラグイン
-
-再利用可能なプラグインで機能を拡張：
-
-```typescript
-import { createKori, defineKoriPlugin } from '@korix/kori';
-
-// シンプルなリクエストログプラグインを作成
-const requestLoggerPlugin = () =>
-  defineKoriPlugin({
-    name: 'requestLogger',
-    apply: (k) =>
-      k.onRequest((ctx) => {
-        const startTime = Date.now();
-
-        ctx.log().info(`→ ${ctx.req.method()} ${ctx.req.url().pathname}`);
-
-        ctx.defer(() => {
-          const duration = Date.now() - startTime;
-          ctx.log().info(`← ${ctx.res.getStatus()} (${duration}ms)`);
-        });
-      }),
-  });
-
-const app = createKori().applyPlugin(requestLoggerPlugin());
-
-app.get('/api/data', (ctx) => {
-  return ctx.res.json({ message: 'Hello!' });
-});
-
-export { app };
-```
-
-## バリデーション
-
-Standard Schema（Zod、Valibot、ArkTypeなど）による型安全なバリデーション：
-
-```typescript
-import { createKori } from '@korix/kori';
-import {
-  stdRequestSchema,
-  enableStdRequestValidation,
-} from '@korix/std-schema-adapter';
+import { serve } from '@korix/nodejs-server';
+import { stdSchemaValidator } from '@korix/std-schema-adapter';
 import { z } from 'zod';
 
-const CreateUserSchema = z.object({
-  name: z.string().min(1),
-  age: z.number().int().min(0).optional(),
-});
+const app = createKori({ validator: stdSchemaValidator() });
 
-const app = createKori({
-  ...enableStdRequestValidation(),
+app.get('/hello', (ctx) => ctx.res.json({ message: 'Hello, Kori!' }));
+
+const CreateUser = z.object({
+  name: z.string().min(1),
+  age: z.number().int().min(0),
 });
+const User = z.object({ id: z.string(), name: z.string(), age: z.number() });
 
 app.post('/users', {
-  requestSchema: stdRequestSchema({ body: CreateUserSchema }),
+  requestSchema: { body: CreateUser },
+  responseSchema: { '201': User },
   handler: (ctx) => {
-    // 型安全なバリデーション済みボディアクセス
     const { name, age } = ctx.req.validatedBody();
-
-    // ビジネスロジック（データベースへの保存など）
-
-    return ctx.res.status(201).json({
-      id: '42',
-      name,
-      age,
-      createdAt: new Date().toISOString(),
-    });
+    return ctx.res.reply(201, { id: crypto.randomUUID(), name, age });
   },
 });
 
-export { app };
+await serve(app, { port: 3000 });
 ```
 
-## OpenAPI
+:::
 
-バリデーションスキーマからインタラクティブなAPIドキュメントを生成：
+- `createKori({ validator })` でアプリを作ります。スキーマを実行するのはバリデーターで、`stdSchemaValidator()` はStandard Schema対応のライブラリ（ここではZod）ならどれでも実行できます。
+- `app.get(path, handler)` はルートの短い書き方です。ハンドラーは `ctx` を受け取って `Response` を返します。`ctx.res` にはレスポンスを作るヘルパーがあります。
+- `app.post(path, { requestSchema, responseSchema, handler })` はスキーマつきの書き方です。`ctx.req.validatedBody()` の型は `CreateUser` から決まり、`ctx.res.reply(201, body)` には `responseSchema` で宣言したステータスとボディしか渡せません。
+- `@korix/nodejs-server` の `serve(app, { port })` は、アプリを起動して（`app.ready()` を呼びます）リッスンを始めます。
 
-```typescript
+実行してみましょう。
+
+```bash
+npx tsx src/index.ts
+```
+
+```bash
+$ curl localhost:3000/hello
+{"message":"Hello, Kori!"}
+
+$ curl -X POST localhost:3000/users \
+    -H 'content-type: application/json' -d '{"name":"Mitz","age":45}'
+{"id":"bb1e197d-86d8-4785-9315-becfd5bc1ec7","name":"Mitz","age":45}
+```
+
+スキーマに合わないボディには、ハンドラーが動く前に400を返します。
+
+```bash
+$ curl -X POST localhost:3000/users \
+    -H 'content-type: application/json' -d '{"name":"","age":"x"}'
+{"error":"Invalid body","in":"body","issues":[{"message":"Too small: expected string to have >=1 characters","path":["name"]},{"message":"Invalid input: expected number, received string","path":["age"]}]}
+```
+
+Content-TypeがJSONでないリクエストには `415 {"error":"Unsupported Media Type"}` を返します。Content-TypeがJSONでもJSONとして壊れているボディは `400 Invalid body`（issueは「Body is not valid JSON」）になります。詳しくは [バリデーション](./validation) を参照してください。
+
+## ルートをファイルに分ける
+
+アプリが大きくなってきたら、ルートをモジュールに分けます。おすすめの形は、ルートを値に登録する関数をモジュールからエクスポートし、その引数の型を、ルートを付ける値の `typeof` にすることです。こうすると、ルートからはその値のコンテキストがそのまま見えます。
+
+::: code-group
+
+```ts [app.ts]
 import { createKori } from '@korix/kori';
-import { startNodejsServer } from '@korix/nodejs-server';
-import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
-import {
-  stdRequestSchema,
-  stdResponseSchema,
-  enableStdRequestAndResponseValidation,
-} from '@korix/std-schema-adapter';
-import { stdSchemaOpenApiPlugin } from '@korix/std-schema-openapi-plugin';
+import { stdSchemaValidator } from '@korix/std-schema-adapter';
+
+export const app = createKori({ validator: stdSchemaValidator() });
+
+// Every route under /api gets a request id.
+export const api = app
+  .prefix('/api')
+  .onRequest((ctx) => ctx.withReq({ requestId: crypto.randomUUID() }));
+```
+
+```ts [users.ts]
 import { z } from 'zod';
 
-const CreateUserSchema = z.object({
-  name: z.string().min(1),
-  age: z.number().int().min(0).optional(),
-});
+import { type api } from './app.js';
 
-const UserResponseSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  age: z.number().optional(),
-  createdAt: z.string(),
-});
+const User = z.object({ id: z.string(), name: z.string() });
 
-const app = createKori({
-  ...enableStdRequestAndResponseValidation(),
-})
-  .applyPlugin(
-    stdSchemaOpenApiPlugin({
-      info: { title: 'My API', version: '1.0.0' },
-    }),
-  )
-  .applyPlugin(swaggerUiPlugin());
-
-app.post('/users', {
-  requestSchema: stdRequestSchema({ body: CreateUserSchema }),
-  responseSchema: stdResponseSchema({ '201': UserResponseSchema }),
-  handler: (ctx) => {
-    const { name, age } = ctx.req.validatedBody();
-
-    return ctx.res.status(201).json({
-      id: '42',
-      name,
-      age,
-      createdAt: new Date().toISOString(),
-    });
-  },
-});
-
-await startNodejsServer(app, { port: 3000 });
+export function userRoutes(r: typeof api) {
+  r.get('/users/:id', {
+    responseSchema: { '200': User },
+    handler: (ctx) => {
+      ctx.log().info('get user', { requestId: ctx.req.requestId });
+      return ctx.res.reply(200, { id: ctx.req.param('id'), name: 'Mitz' });
+    },
+  });
+}
 ```
 
-`http://localhost:3000/docs`でインタラクティブなドキュメントをご覧ください！
+```ts [main.ts]
+import { serve } from '@korix/nodejs-server';
+
+import { api, app } from './app.js';
+import { userRoutes } from './users.js';
+
+userRoutes(api);
+
+await serve(app, { port: 3000 });
+```
+
+:::
+
+`users.ts` の中では `ctx.req.requestId` に型が付き、`ctx.req.param('id')` もパスを知っています。`userRoutes` に `api` ではなく `app` を渡すと、`app` は `requestId` を足すステップを実行しないので、コンパイルが通りません。
+
+値は `app.ts` に置き、`main.ts` で組み合わせているので、互いにインポートし合うモジュールはありません。
+
+## 短い書き方
+
+ルートが少ないうちは、インラインの書き方で十分です。型もすべて付きます。
+
+```ts
+import { createKori } from '@korix/kori';
+
+const app = createKori();
+
+// A route on the app value.
+app.get('/', (ctx) => ctx.res.text('Hello'));
+
+// A step and its routes in one chain.
+app
+  .onRequest((ctx) => ctx.withReq({ startedAt: Date.now() }))
+  .get('/time', (ctx) => ctx.res.json({ startedAt: ctx.req.startedAt }))
+  .get('/ping', (ctx) => ctx.res.text('pong'));
+```
+
+ルートのメソッドは呼ばれた値そのものを返すので、ルートはチェーンでつなげられます。
+
+## 次のステップ
+
+- [値とステップ](./values-and-steps)：値、ステップ、型付きコンテキストの関係
+- [ルーティング](./routing)、[バリデーション](./validation)、[エラー](./errors)
+- [OpenAPI](./openapi)：同じスキーマからドキュメントとSwagger UIを作る

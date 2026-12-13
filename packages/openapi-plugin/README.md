@@ -4,6 +4,17 @@ Serves an [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.0) document built fro
 Schema conversion is pluggable: pass a `converter`, or use `@korix/std-schema-openapi-plugin` for Standard JSON Schema
 (Zod 4, ArkType, ...).
 
+<!-- docs-check prelude
+import { type KoriValidator, type StandardSchema } from '@korix/kori';
+import { type SchemaConverter } from '@korix/openapi-plugin';
+declare const validator: KoriValidator;
+declare const converter: SchemaConverter;
+declare const UserParams: StandardSchema<{ id: string }>;
+declare const User: StandardSchema<{ id: string; name: string }>;
+declare const ErrorBody: StandardSchema<{ error: string }>;
+declare const user: { id: string; name: string };
+-->
+
 ```typescript
 import { createKori } from '@korix/kori';
 import { openApi } from '@korix/openapi-plugin';
@@ -20,8 +31,8 @@ app.get('/users/:id', {
 
 - `GET /openapi.json` (option `path`) answers the document. It is built at the first request and cached.
 - Per route (an `app.options` route becomes an `options` operation; HEAD is not listed): path params (`/:id` ->
-  `/{id}`), query params, a JSON request body (the schema's input form; `required` unless the schema accepts
-  `undefined` when validated, e.g. `.optional()`), and the responses of the route's `responseSchema` and its steps'
+  `/{id}`), query params, a JSON request body (the schema's input form; always `required`, since Kori answers a
+  request without a JSON body with 415 or 400, even when the schema accepts `undefined`), and the responses of the route's `responseSchema` and its steps'
   `withResponses` (the output form; description = reason phrase). A 204, or a schema that accepts only `undefined`,
   has no content. A route with no declared status documents `default: Undocumented`. A response key that is not a
   status (`100`-`599`), a range (`2XX`) or `default` is skipped, with one warning per route.
