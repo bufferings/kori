@@ -11,7 +11,7 @@ import {
   type ServerObject,
 } from 'openapi3-ts/oas31';
 
-import { createDefsRegistry } from './hoist.js';
+import { createDefsRegistry, sanitize } from './hoist.js';
 
 /** Turns a schema into JSON Schema (draft 2020-12). `undefined`: this schema cannot be converted. */
 export type SchemaConverter = {
@@ -89,6 +89,20 @@ async function acceptsOnlyUndefined(schema: StandardSchema): Promise<boolean> {
   return true;
 }
 
+/** True when the schema accepts `undefined` (validation of `undefined` only; a throw counts as no). */
+async function acceptsUndefined(schema: StandardSchema): Promise<boolean> {
+  try {
+    return !(await schema['~standard'].validate(undefined)).issues;
+  } catch {
+    return false;
+  }
+}
+
+/** A key OpenAPI allows under `responses`: a status (100-599), a range (`2XX`) or `default`. */
+const RESPONSE_KEY = /^(?:[1-5](?:\d\d|XX)|default)$/;
+/** Set on the routes an openApi() plugin serves (in their meta), so that no document lists them. */
+const DOCUMENT_ROUTE = Symbol.for('@korix/openapi-plugin/document');
+
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Builds the OpenAPI 3.1 document for `routes`. Schemas a converter cannot convert become `{}` (one warn per route). */
@@ -97,17 +111,21 @@ export async function buildOpenApiDocument(
   options: Omit<OpenApiOptions, 'path'>,
   log?: Logger,
 ): Promise<OpenAPIObject> {
-  const defs = createDefsRegistry();
+  const defs = createDefsRegistry(Object.keys(options.components?.schemas ?? {}));
   const paths: Record<string, Record<string, OperationObject>> = {};
 
   for (const route of routes) {
     const method = route.method.toLowerCase();
-    if (!OPENAPI_METHODS.has(method) || options.exclude?.(route)) {
+    if (
+      !OPENAPI_METHODS.has(method) ||
+      (route.meta as Record<symbol, unknown>)[DOCUMENT_ROUTE] ||
+      options.exclude?.(route)
+    ) {
       continue;
     }
     const failed: string[] = [];
     /** The JSON Schema, $defs hoisted; `undefined` when the converter cannot convert it (or throws). */
-    const tryConvert = (schema: StandardSchema, io: 'input' | 'output'): SchemaObject | undefined => {
+    const tryConvert = (schema: StandardSchema, io: 'input' | 'output', what: string): SchemaObject | undefined => {
       let json: object | undefined;
       try {
         json = options.converter.toJsonSchema(schema, io);
@@ -118,10 +136,10 @@ export async function buildOpenApiDocument(
         return undefined;
       }
       const { $schema: _drop, ...rest } = json;
-      return defs.hoist(rest);
+      return defs.hoist(rest, sanitize(`${route.method}${route.path}_${what}`.replace(/[^a-zA-Z0-9]+/g, '_')));
     };
     const convert = (schema: StandardSchema, io: 'input' | 'output', what: string): SchemaObject =>
-      tryConvert(schema, io) ?? (failed.push(what), {});
+      tryConvert(schema, io, what) ?? (failed.push(what), {});
     /** An object schema's properties (following a top-level $ref into components) and required list. */
     const fields = (schema: StandardSchema | undefined, what: string) => {
       const json = schema ? convert(schema, 'input', what) : {};
@@ -148,10 +166,15 @@ export async function buildOpenApiDocument(
 
     const body = req?.body && convert(req.body, 'input', 'body');
     const responses: ResponsesObject = {};
+    const skipped: string[] = [];
     for (const [status, schema] of Object.entries({ ...route.stepResponses, ...route.responseSchema })) {
+      if (!RESPONSE_KEY.test(status)) {
+        skipped.push(status);
+        continue;
+      }
       const description = REASONS[status] ?? 'Response';
       // no body: 204, or a schema the converter cannot convert that accepts only undefined (e.g. z.undefined())
-      const json = status === '204' ? undefined : tryConvert(schema, 'output');
+      const json = status === '204' ? undefined : tryConvert(schema, 'output', `response ${status}`);
       if (!json && (status === '204' || (await acceptsOnlyUndefined(schema)))) {
         responses[status] = { description };
         continue;
@@ -166,10 +189,26 @@ export async function buildOpenApiDocument(
     const operation: OperationObject = {
       ...Object.fromEntries(META_KEYS.filter((k) => meta[k] !== undefined).map((k) => [k, meta[k]])),
       ...(parameters.length > 0 && { parameters }),
-      ...(body && { requestBody: { required: true, content: { 'application/json': { schema: body } } } }),
+      // required unless the body schema accepts undefined (e.g. `.optional()`)
+      ...(body && {
+        requestBody: {
+          required: !(req?.body && (await acceptsUndefined(req.body))),
+          content: { 'application/json': { schema: body } },
+        },
+      }),
       responses: Object.keys(responses).length > 0 ? responses : { default: { description: 'Undocumented' } },
     };
     (paths[path] ??= {})[method] = operation;
+    if (skipped.length > 0) {
+      const name = `${route.method} ${route.path}`;
+      log?.warn(
+        `openapi: ${name}: skipped response keys that are not a status, NXX or default (${skipped.join(', ')})`,
+        {
+          route: name,
+          keys: skipped,
+        },
+      );
+    }
     if (failed.length > 0) {
       log?.warn(
         `openapi: ${route.method} ${route.path}: could not convert schema (${failed.join(', ')}); documented as {}`,
@@ -181,7 +220,7 @@ export async function buildOpenApiDocument(
     }
   }
 
-  const schemas = defs.components();
+  const schemas = defs.components(); // never a name of options.components.schemas (those were reserved)
   const components = {
     ...options.components,
     ...(Object.keys(schemas).length > 0 && { schemas: { ...options.components?.schemas, ...schemas } }),
@@ -199,7 +238,7 @@ const ROUTES = Symbol('openapi routes');
 
 /**
  * A plugin serving `GET options.path` (default `/openapi.json`): the OpenAPI 3.1 document of every route of the app
- * (but its own), built at the first request and cached. Apply it with `app.applyPlugin(openApi({ ... }))`.
+ * (but those of any openApi() plugin), built at the first request and cached. Apply it with `app.applyPlugin(openApi({ ... }))`.
  */
 // eslint-disable-next-line typescript/no-empty-object-type -- needs nothing, adds nothing visible
 export function openApi(options: OpenApiOptions): KoriPlugin<{}, {}, {}, {}> {
@@ -209,19 +248,17 @@ export function openApi(options: OpenApiOptions): KoriPlugin<{}, {}, {}, {}> {
       // under a private symbol key; the plugin's type (above) adds nothing, so it can be applied more than once
       return ctx.withEnv({ [ROUTES]: ctx.routes() });
     })
-    .get(options.path ?? '/openapi.json', async function openApiDocument(ctx) {
-      const all = ctx.env[ROUTES];
-      let doc = docs.get(all);
-      if (!doc) {
-        const self = ctx.req.pathTemplate();
-        doc = buildOpenApiDocument(
-          all.filter((r) => !(r.method === 'GET' && r.path === self)),
-          options,
-          ctx.log(),
-        );
-        docs.set(all, doc);
-        doc.catch(() => docs.delete(all)); // a failed build is retried at the next request
-      }
-      return ctx.res.json(await doc);
+    .get(options.path ?? '/openapi.json', {
+      meta: { [DOCUMENT_ROUTE]: true },
+      handler: async function openApiDocument(ctx) {
+        const all = ctx.env[ROUTES];
+        let doc = docs.get(all);
+        if (!doc) {
+          doc = buildOpenApiDocument(all, options, ctx.log());
+          docs.set(all, doc);
+          doc.catch(() => docs.delete(all)); // a failed build is retried at the next request
+        }
+        return ctx.res.json(await doc);
+      },
     });
 }

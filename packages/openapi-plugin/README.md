@@ -19,13 +19,19 @@ app.get('/users/:id', {
 ```
 
 - `GET /openapi.json` (option `path`) answers the document. It is built at the first request and cached.
-- Per route: path params (`/:id` -> `/{id}`), query params, a JSON request body (the schema's input form), and the
+- Per route: path params (`/:id` -> `/{id}`), query params, a JSON request body (the schema's input form; `required`
+  unless the schema accepts `undefined` when validated, e.g. `.optional()`), and the
   responses of the route's `responseSchema` and its steps' `withResponses` (the output form; description = reason phrase).
   A 204, or a schema that accepts only `undefined`, has no content. A route with no declared status documents
-  `default: Undocumented`.
+  `default: Undocumented`. A response key that is not a status (`100`-`599`), a range (`2XX`) or `default` is
+  skipped, with one warning per route.
 - `meta.openapi`: `summary`, `description`, `tags`, `operationId`, `deprecated`, `security` are copied onto the operation.
-- `$defs` (e.g. Zod `.meta({ id })`) become `components.schemas`; a different schema under a taken name gets `Name_2`.
-- `components` (e.g. `securitySchemes`) is merged into the document as given. `exclude(route)` leaves routes out.
+- `$defs` (e.g. Zod `.meta({ id })`) become `components.schemas`; a different schema under a taken name (also one of
+  `options.components.schemas`) gets `Name_2`. Names are sanitized to `[a-zA-Z0-9._-]` (others become `_`). A schema
+  referring to its own root (`$ref: "#"`, e.g. a recursive Zod schema without an id) becomes a component named after
+  the route and its part, such as `GET_users_id_response_200`.
+- `components` (e.g. `securitySchemes`) is merged into the document as given. `exclude(route)` leaves routes out; the routes
+  of every `openApi()` plugin are always left out.
 - A schema the converter cannot convert is documented as `{}`, with one warning per route.
 
 ## License
