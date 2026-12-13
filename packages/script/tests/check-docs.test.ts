@@ -118,7 +118,7 @@ describe('checkDocFiles', () => {
     expect(problems).toHaveLength(1);
     expect(problems[0]).toMatchObject({ file: join('docs', 'page.md'), line: 6, column: 7 });
     expect(problems[0]?.message).toContain("Type 'number' is not assignable to type 'string'");
-  });
+  }, 60_000); // builds a TypeScript program over the workspace packages: slow on cold CI runners
 });
 
 describe('compareLocales', () => {

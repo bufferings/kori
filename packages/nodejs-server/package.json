@@ -1,14 +1,14 @@
 {
   "name": "@korix/nodejs-server",
   "version": "0.4.0",
-  "description": "Node.js server for Kori framework",
+  "private": true,
+  "description": "Node.js server for Kori framework (private during the rewrite; see REWRITE.md)",
   "type": "module",
   "author": "mitz (@bufferings)",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/bufferings/kori",
-    "directory": "packages/nodejs-server"
+    "url": "https://github.com/bufferings/kori"
   },
   "homepage": "https://github.com/bufferings/kori",
   "bugs": "https://github.com/bufferings/kori/issues",
@@ -68,10 +68,5 @@
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
-  },
-  "keywords": [
-    "kori",
-    "typescript",
-    "nodejs-server"
-  ]
+  }
 }

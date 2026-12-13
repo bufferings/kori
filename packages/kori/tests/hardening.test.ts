@@ -1,10 +1,30 @@
-// Regression tests (response check, body cache, 415, error handlers).
+// Regression tests for the PR 2 review findings (release freeze, response check, body cache, 415, error handlers).
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 
 import { createKori, HttpError } from '../src/index.js';
 
 import { memoryLogger, post, quiet, req, testValidator } from './test-utils.js';
+
+describe('release freeze', () => {
+  const frozen = [
+    'kori',
+    'std-schema-adapter',
+    'openapi-plugin',
+    'std-schema-openapi-plugin',
+    'openapi-swagger-ui-plugin',
+    'nodejs-server',
+    'example',
+  ];
+  test.each(frozen)('packages/%s is private until the rewrite ends', async (dir) => {
+    const pkg = (await import(new URL(`../../${dir}/package.json`, import.meta.url).href, {
+      with: { type: 'json' },
+    })) as {
+      default: { private?: boolean };
+    };
+    expect(pkg.default.private).toBe(true);
+  });
+});
 
 describe('response validation', () => {
   test('a rebuilt response drops content-length and keeps other headers', async () => {

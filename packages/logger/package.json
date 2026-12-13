@@ -1,14 +1,14 @@
 {
   "name": "@korix/logger",
   "version": "0.4.0",
-  "description": "Structured logger for Kori framework",
+  "private": true,
+  "description": "Structured logger for Kori framework (private during the rewrite; see REWRITE.md)",
   "type": "module",
   "author": "mitz (@bufferings)",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/bufferings/kori",
-    "directory": "packages/logger"
+    "url": "https://github.com/bufferings/kori"
   },
   "homepage": "https://github.com/bufferings/kori",
   "bugs": "https://github.com/bufferings/kori/issues",
@@ -66,10 +66,5 @@
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
-  },
-  "keywords": [
-    "kori",
-    "typescript",
-    "logger"
-  ]
+  }
 }

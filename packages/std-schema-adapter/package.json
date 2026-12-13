@@ -1,14 +1,14 @@
 {
   "name": "@korix/std-schema-adapter",
   "version": "0.4.0",
-  "description": "Standard Schema adapter for Kori framework",
+  "private": true,
+  "description": "Standard Schema adapter for Kori framework (private during the rewrite; see REWRITE.md)",
   "type": "module",
   "author": "mitz (@bufferings)",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/bufferings/kori",
-    "directory": "packages/std-schema-adapter"
+    "url": "https://github.com/bufferings/kori"
   },
   "homepage": "https://github.com/bufferings/kori",
   "bugs": "https://github.com/bufferings/kori/issues",
@@ -68,10 +68,5 @@
     "valibot": "1.6.0",
     "vitest": "catalog:",
     "zod": "4.6.7"
-  },
-  "keywords": [
-    "kori",
-    "typescript",
-    "std-schema-adapter"
-  ]
+  }
 }
