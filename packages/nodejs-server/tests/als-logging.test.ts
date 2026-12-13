@@ -65,17 +65,29 @@ describe('alsLogging()', () => {
 });
 
 describe('alsLogging() composes with other wrappers', () => {
-  test('options.wrapRequest is a single function usable inside a wrapRequest array', async () => {
-    const logging = alsLogging({ sink: () => {} });
+  test('options.wrapRequest as the inner wrapper of an array: the request context reaches the handler', async () => {
+    const lines: Record<string, unknown>[] = [];
+    const logging = alsLogging({ sink: (l) => lines.push(l) });
+    const { currentLog, annotate } = logging;
     const order: string[] = [];
     const outer = async (_r: Request, run: () => Promise<Response>): Promise<Response> => {
       order.push('outer');
       return run();
     };
     const app = createKori({ ...logging.options, wrapRequest: [outer, logging.options.wrapRequest] });
-    const server = await app.get('/', (ctx) => ctx.res.text('ok')).ready();
-    const res = await server.fetch(new Request('http://x/'));
+    const server = await app
+      .get('/', async (ctx) => {
+        annotate({ userId: 'u1' });
+        await tick(1);
+        currentLog().info('in handler');
+        return ctx.res.text('ok');
+      })
+      .ready();
+    const res = await server.fetch(new Request('http://x/', { headers: { 'x-trace-id': 't-in' } }));
     expect(await res.text()).toBe('ok');
     expect(order).toEqual(['outer']);
+    const line = lines.find((l) => l.msg === 'in handler');
+    expect(line).toMatchObject({ traceId: 't-in', userId: 'u1' });
+    await server.close();
   });
 });

@@ -313,20 +313,26 @@ describe('requireOneOf', () => {
     await expect(app.ready()).rejects.toThrow(/GET \/elsewhere \(/);
   });
 
-  test('counts a plugin onRequest step by function identity; a withResponses copy is a different function', async () => {
+  test('counts a plugin onRequest step by function identity; a withResponses copy counts as its original', async () => {
     const plugin = defineKoriPlugin('auth').onRequest(auth);
     const app = createKori({ logger: quiet() }).onStart(requireOneOf([auth]));
     app.applyPlugin(plugin).get('/p', (ctx) => ctx.res.text('p'));
     await expect(app.ready()).resolves.toBeDefined();
 
-    const declared = withResponses(auth, {});
+    const declared = withResponses(withResponses(auth, {}), {});
     const other = createKori({ logger: quiet() }).onStart(requireOneOf([auth]));
     other.onRequest(declared).get('/d', (ctx) => ctx.res.text('d'));
-    await expect(other.ready()).rejects.toThrow('GET /d');
+    await expect(other.ready()).resolves.toBeDefined();
 
     const byCopy = createKori({ logger: quiet() }).onStart(requireOneOf([declared]));
     byCopy.onRequest(declared).get('/d', (ctx) => ctx.res.text('d'));
+    byCopy.onRequest(auth).get('/a', (ctx) => ctx.res.text('a'));
     await expect(byCopy.ready()).resolves.toBeDefined();
+
+    const unrelated = withResponses(() => undefined, {});
+    const none = createKori({ logger: quiet() }).onStart(requireOneOf([auth]));
+    none.onRequest(unrelated).get('/u', (ctx) => ctx.res.text('u'));
+    await expect(none.ready()).rejects.toThrow('GET /u');
   });
 
   test('onResponse and onError functions do not count; only onRequest steps do', async () => {

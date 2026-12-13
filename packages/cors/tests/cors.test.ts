@@ -125,15 +125,50 @@ describe('preflight', () => {
 });
 
 describe('other requests', () => {
-  test('without Origin: the response is passed through untouched (same object)', async () => {
+  test("without Origin and with origin '*': the response is passed through untouched (same object)", async () => {
     const inner: WrapRequest = () => Promise.resolve(sent);
     const sent = new Response('x', { headers: { vary: 'Accept' } });
-    const app = createKori({ logger: () => silent, wrapRequest: [cors({ origin: ORIGIN }), inner] });
+    const app = createKori({ logger: () => silent, wrapRequest: [cors(), inner] });
     app.get('/', (ctx) => ctx.res.text('unused'));
     const server = await app.ready();
     const r = await server.fetch(new Request('http://localhost/'));
     expect(r).toBe(sent);
     expect(r.headers.get('vary')).toBe('Accept');
+  });
+
+  test('without Origin, when the answer depends on the origin: only Vary: Origin is added', async () => {
+    const options: CorsOptions[] = [
+      { origin: ORIGIN },
+      { origin: [ORIGIN] },
+      { origin: () => true },
+      { origin: ORIGIN, credentials: true },
+    ];
+    for (const o of options) {
+      const { fetch, ran } = await serve({ ...o, exposeHeaders: ['x-total'] });
+      const r = await fetch('/items');
+      expect(r.status).toBe(200);
+      expect(r.headers.get('vary')).toBe('Accept-Encoding, Origin');
+      expect(corsHeaders(r)).toEqual([]);
+      expect(await r.json()).toEqual([]);
+      expect(ran).toEqual(['GET /items']);
+      const immutableResponse = await fetch('/immutable');
+      expect(immutableResponse.headers.get('vary')).toBe('Origin');
+    }
+  });
+
+  test('a response with a status below 200 (e.g. 101) is passed through unchanged', async () => {
+    const upgrade = { status: 101, headers: new Headers({ upgrade: 'websocket' }) } as unknown as Response;
+    const inner: WrapRequest = () => Promise.resolve(upgrade);
+    for (const options of [{}, { origin: ORIGIN, credentials: true }]) {
+      const app = createKori({ logger: () => silent, wrapRequest: [cors(options), inner] });
+      app.get('/ws', (ctx) => ctx.res.text('unused'));
+      const server = await app.ready();
+      for (const headers of [{ origin: ORIGIN }, {}] as Record<string, string>[]) {
+        const r = await server.fetch(new Request('http://localhost/ws', { headers }));
+        expect(r).toBe(upgrade);
+        expect([...r.headers.keys()]).toEqual(['upgrade']);
+      }
+    }
   });
 
   test("defaults: Allow-Origin '*', no Vary: Origin, the route's headers and body kept", async () => {
@@ -188,14 +223,47 @@ describe('other requests', () => {
     expect(seen).toEqual(['https://x.example.com', 'https://x.example.org']);
   });
 
-  test("credentials with origin '*' sends back the request's origin, never '*'", async () => {
-    const { fetch } = await serve({ credentials: true });
+  test("credentials with origin '*' (also the default) throws when cors() is called", () => {
+    expect(() => cors({ credentials: true })).toThrow(/credentials: true needs an explicit origin/);
+    expect(() => cors({ origin: '*', credentials: true })).toThrow(TypeError);
+    expect(() => cors({ origin: ORIGIN, credentials: true })).not.toThrow();
+    expect(() => cors({ credentials: false })).not.toThrow();
+  });
+
+  test('credentials with an explicit origin: only that origin is sent back, with Allow-Credentials', async () => {
+    const { fetch } = await serve({ origin: ORIGIN, credentials: true });
     const r = await fetch('/items', { headers: { origin: ORIGIN } });
     expect(r.headers.get('access-control-allow-origin')).toBe(ORIGIN);
     expect(r.headers.get('access-control-allow-credentials')).toBe('true');
     expect(r.headers.get('vary')).toBe('Accept-Encoding, Origin');
-    const pre = await fetch('/items', preflight('https://other.example'));
-    expect(pre.headers.get('access-control-allow-origin')).toBe('https://other.example');
+    for (const other of ['https://evil.example', 'null']) {
+      expect(corsHeaders(await fetch('/items', { headers: { origin: other } }))).toEqual([]);
+      expect(corsHeaders(await fetch('/items', preflight(other)))).toEqual([]);
+    }
+  });
+
+  test("Origin 'null' matches only when listed; a predicate decides itself", async () => {
+    for (const origin of ['null', [ORIGIN, 'null']]) {
+      const { fetch } = await serve({ origin, credentials: true });
+      const r = await fetch('/items', { headers: { origin: 'null' } });
+      expect(r.headers.get('access-control-allow-origin')).toBe('null');
+      expect(r.headers.get('access-control-allow-credentials')).toBe('true');
+    }
+    const { fetch: listed } = await serve({ origin: [ORIGIN] });
+    expect(corsHeaders(await listed('/items', { headers: { origin: 'null' } }))).toEqual([]);
+    const { fetch: decided } = await serve({ origin: (o) => o === 'null' });
+    const r = await decided('/items', { headers: { origin: 'null' } });
+    expect(r.headers.get('access-control-allow-origin')).toBe('null');
+  });
+
+  test('configured origins are normalized: scheme and host lowercased, trailing slash removed', async () => {
+    for (const origin of ['HTTPS://App.Example.com/', ['https://other.example', 'https://app.example.COM/']]) {
+      const { fetch } = await serve({ origin });
+      const r = await fetch('/items', { headers: { origin: ORIGIN } });
+      expect(r.headers.get('access-control-allow-origin')).toBe(ORIGIN);
+      const pre = await fetch('/items', preflight(ORIGIN));
+      expect(pre.headers.get('access-control-allow-origin')).toBe(ORIGIN);
+    }
   });
 
   test("Kori's 404 and 500 answers get the headers too", async () => {
