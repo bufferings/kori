@@ -113,13 +113,12 @@ Supported libraries ([Standard Schema](https://standardschema.dev/) compliant):
 - ArkType 2.0+
 
 ```bash
-npm install @korix/std-schema-adapter @standard-schema/spec zod
+npm install zod
 ```
 
 ```typescript
-import { createKori } from '@korix/kori';
+import { createKori, stdRequestSchema, enableStdRequestValidation } from '@korix/kori';
 import { startNodejsServer } from '@korix/nodejs-server';
-import { stdRequestSchema, enableStdRequestValidation } from '@korix/std-schema-adapter';
 import { z } from 'zod';
 
 const app = createKori({
@@ -170,9 +169,8 @@ Invalid request with wrong type:
 You can also add response schema validation to catch unexpected responses. By default, a response that does not match its schema is not sent: Kori logs the failure and answers `500` instead:
 
 ```typescript
-import { createKori } from '@korix/kori';
+import { createKori, stdRequestSchema, stdResponseSchema, enableStdRequestAndResponseValidation } from '@korix/kori';
 import { startNodejsServer } from '@korix/nodejs-server';
-import { stdRequestSchema, stdResponseSchema, enableStdRequestAndResponseValidation } from '@korix/std-schema-adapter';
 import { z } from 'zod';
 
 const app = createKori({
@@ -274,15 +272,19 @@ Supported libraries ([Standard JSON Schema](https://standardschema.dev/json-sche
 - Valibot 1.2+ (requires `@valibot/to-json-schema` v1.5+)
 
 ```bash
-npm install @korix/std-schema-openapi-plugin @korix/openapi-swagger-ui-plugin
+npm install @korix/openapi-swagger-ui-plugin
 ```
 
 ```typescript
-import { createKori } from '@korix/kori';
+import {
+  createKori,
+  stdRequestSchema,
+  stdResponseSchema,
+  enableStdRequestAndResponseValidation,
+  stdSchemaOpenApiPlugin,
+} from '@korix/kori';
 import { startNodejsServer } from '@korix/nodejs-server';
 import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
-import { stdRequestSchema, stdResponseSchema, enableStdRequestAndResponseValidation } from '@korix/std-schema-adapter';
-import { stdSchemaOpenApiPlugin } from '@korix/std-schema-openapi-plugin';
 import { z } from 'zod';
 
 const app = createKori({
@@ -324,10 +326,8 @@ Now you can visit http://localhost:3000/docs for interactive API documentation.
 
 ## Packages
 
-- [`@korix/kori`](./packages/kori) - Core framework
+- [`@korix/kori`](./packages/kori) - Core framework, including Standard Schema validation and OpenAPI document generation
 - [`@korix/nodejs-server`](./packages/nodejs-server) - Node.js HTTP server adapter
-- [`@korix/std-schema-adapter`](./packages/std-schema-adapter) - Standard Schema adapter for validation (Zod, Valibot, ArkType, etc.)
-- [`@korix/std-schema-openapi-plugin`](./packages/std-schema-openapi-plugin) - OpenAPI document generation from Standard JSON Schema
 - [`@korix/openapi-swagger-ui-plugin`](./packages/openapi-swagger-ui-plugin) - Interactive API documentation with Swagger UI
 
 [View all packages →](./packages)

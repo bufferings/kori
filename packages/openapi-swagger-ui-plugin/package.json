@@ -56,14 +56,11 @@
     "sync:version": "ks sync-version && oxfmt src/version.ts"
   },
   "peerDependencies": {
-    "@korix/kori": "workspace:*",
-    "@korix/openapi-plugin": "workspace:*"
+    "@korix/kori": "workspace:*"
   },
   "devDependencies": {
     "@korix/kori": "workspace:*",
-    "@korix/openapi-plugin": "workspace:*",
     "@korix/script": "workspace:*",
-    "@korix/std-schema-openapi-plugin": "workspace:*",
     "@types/node": "catalog:",
     "rimraf": "catalog:",
     "tsdown": "catalog:",

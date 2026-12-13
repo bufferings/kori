@@ -23,26 +23,24 @@
 
 ## セットアップ
 
-OpenAPI統合プラグインをインストール：
+OpenAPI生成は`@korix/kori`に組み込まれています。インタラクティブなドキュメントを提供するためにSwagger UIプラグインをインストール：
 
 ```bash
-npm install @korix/std-schema-openapi-plugin @korix/openapi-swagger-ui-plugin
+npm install @korix/openapi-swagger-ui-plugin
 ```
 
 Koriアプリケーションに2つのプラグインを追加：
 
 ```typescript
-import { createKori } from '@korix/kori';
-import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
 import {
+  createKori,
   stdRequestSchema,
   stdResponseSchema,
   enableStdRequestValidation,
-} from '@korix/std-schema-adapter';
-import {
   stdSchemaOpenApiPlugin,
   openApiMeta,
-} from '@korix/std-schema-openapi-plugin';
+} from '@korix/kori';
+import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
 
 const app = createKori({
   ...enableStdRequestValidation(),
@@ -177,7 +175,7 @@ app.get('/products/:id', {
 さまざまなレスポンスシナリオをドキュメント化：
 
 ```typescript
-import { stdResponseSchema } from '@korix/std-schema-adapter';
+import { stdResponseSchema } from '@korix/kori';
 
 const ProductSchema = z.object({
   id: z.number(),
@@ -380,13 +378,14 @@ OpenAPIドキュメントは既存のバリデーションとシームレスに�
 ランタイムバリデーションなしでOpenAPIドキュメントを生成できます。これは、APIドキュメントが必要だが、バリデーションを異なって処理したい場合に有用です：
 
 ```typescript
-import { createKori } from '@korix/kori';
-import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
-import { stdRequestSchema, stdResponseSchema } from '@korix/std-schema-adapter';
 import {
+  createKori,
+  stdRequestSchema,
+  stdResponseSchema,
   stdSchemaOpenApiPlugin,
   openApiMeta,
-} from '@korix/std-schema-openapi-plugin';
+} from '@korix/kori';
+import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
 import { z } from 'zod';
 
 // requestValidatorまたはresponseValidatorなし
@@ -447,3 +446,68 @@ app.post('/users', {
 - 必要に応じて独自のバリデーションロジックを実装
 - OpenAPIドキュメントはまだスキーマから生成される
 - インタラクティブなドキュメントは`/docs`で利用可能
+
+## パスとoperationId
+
+パスパラメータはルートのパターンから決まります。`params`スキーマは型や説明を足しますが、どのパラメータがあるかはパターンが決めます。
+
+Hono形式のパターンは次のように変換されます。
+
+| ルートのパターン      | OpenAPIのパス                        |
+| --------------------- | ------------------------------------ |
+| `/users/:id`          | `/users/{id}`                        |
+| `/api/:version?`      | `/api/{version}`                     |
+| `/post/:date{[0-9]+}` | `/post/{date}`（正規表現は外れます） |
+
+OpenAPIで表せないルートは出力されず、infoレベルでログに残ります。`/files/*`のようなワイルドカードのパスと、独自のHTTPメソッドが該当します。
+
+各オペレーションには、メソッドとパスから`operationId`が付きます。
+
+| パス                           | メソッド | operationId                     |
+| ------------------------------ | -------- | ------------------------------- |
+| `/`                            | GET      | `getIndex`                      |
+| `/users/:id`                   | GET      | `getUsersById`                  |
+| `/teams/:teamId/users/:userId` | GET      | `getTeamsByTeamIdUsersByUserId` |
+
+`openApiMeta`で上書きしたり、ドキュメントから外したりできます。
+
+```typescript
+app.get('/users', {
+  pluginMeta: openApiMeta({ operationId: 'listUsers' }),
+  handler: (ctx) => ctx.res.json([]),
+});
+
+app.get('/internal', {
+  pluginMeta: openApiMeta({ exclude: true }),
+  handler: (ctx) => ctx.res.json({}),
+});
+```
+
+## 独自のスキーマコンバーター
+
+`stdSchemaOpenApiPlugin`は、Standard JSON Schemaのコンバーターを設定済みの`openApiPlugin`です。Standard JSON Schema以外のスキーマをドキュメントにするには、`openApiPlugin`に独自の`SchemaConverter`を渡します。
+
+```typescript
+import {
+  createKori,
+  createStdSchemaConverter,
+  openApiPlugin,
+  type SchemaConverter,
+} from '@korix/kori';
+
+const myConverter: SchemaConverter = {
+  name: 'my-converter',
+  canConvert: ({ schema }) => schema.provider === 'my-provider',
+  // ioはリクエストのスキーマなら'input'、レスポンスなら'output'
+  convert: ({ schema, io }) => ({ type: 'string' }),
+};
+
+const app = createKori().applyPlugin(
+  openApiPlugin({
+    info: { title: 'My API', version: '1.0.0' },
+    converters: [myConverter, createStdSchemaConverter()],
+  }),
+);
+```
+
+`canConvert`が最初に`true`を返したコンバーターが使われます。変換に失敗した部分はドキュメントから省かれ、パスパラメータは`{ type: 'string' }`になります。パラメータとレスポンスの変換失敗は警告としてログに出ます。
