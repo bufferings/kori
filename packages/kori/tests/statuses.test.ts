@@ -53,6 +53,23 @@ describe('declared statuses: route and steps', () => {
     expect(await get(a, '/x')).toEqual([401, '{"error":"no user"}']);
   });
 
+  test('withResponses returns a new step: the function it wraps, used unwrapped, declares nothing', async () => {
+    const reject = (ctx: { res: { json(b: unknown, s: number): Response } }) => ctx.res.json({ wrong: 1 }, 401);
+    const declared = withResponses(reject, { '401': ErrorBody });
+    expect(declared).not.toBe(reject);
+    expect(declared.name).toBe('reject');
+    const a = app();
+    a.onRequest(declared).get('/wrapped', (ctx) => ctx.res.json('ok'));
+    a.onRequest(reject).get('/plain', (ctx) => ctx.res.json('ok'));
+    expect((await get(a, '/wrapped'))[0]).toBe(500);
+    expect(await get(a, '/plain')).toEqual([401, '{"wrong":1}']);
+    const { routes } = await a.ready();
+    expect(routes().map((r) => [r.path, r.steps, Object.keys(r.stepResponses)])).toEqual([
+      ['/wrapped', ['onRequest(reject)'], ['401']],
+      ['/plain', ['onRequest(reject)'], []],
+    ]);
+  });
+
   test('a route with no declared statuses at all checks nothing (steps and handler)', async () => {
     const a = app();
     a.onRequest((ctx) => (ctx.req.header('x-reject') ? ctx.res.json({ any: 1 }, 418) : undefined)).get('/x', (ctx) =>
@@ -217,6 +234,7 @@ describe('ctx.can.fail', () => {
   test('without a body: an empty response, whose missing body is checked like any response', async () => {
     const a = app();
     a.get('/empty', { responseSchema: { '404': z.undefined() }, handler: (ctx) => ctx.can.fail(404) });
+    // @ts-expect-error the schema needs a body; at runtime the missing body fails the check
     a.get('/needs-body', { responseSchema: { '404': ErrorBody }, handler: (ctx) => ctx.can.fail(404) });
     expect(await get(a, '/empty')).toEqual([404, '']);
     expect((await get(a, '/needs-body'))[0]).toBe(500);
