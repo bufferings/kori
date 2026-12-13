@@ -89,15 +89,6 @@ async function acceptsOnlyUndefined(schema: StandardSchema): Promise<boolean> {
   return true;
 }
 
-/** True when the schema accepts `undefined` (validation of `undefined` only; a throw counts as no). */
-async function acceptsUndefined(schema: StandardSchema): Promise<boolean> {
-  try {
-    return !(await schema['~standard'].validate(undefined)).issues;
-  } catch {
-    return false;
-  }
-}
-
 /** A key OpenAPI allows under `responses`: a status (100-599), a range (`2XX`) or `default`. */
 const RESPONSE_KEY = /^(?:[1-5](?:\d\d|XX)|default)$/;
 /** Set on the routes an openApi() plugin serves (in their meta), so that no document lists them. */
@@ -189,10 +180,10 @@ export async function buildOpenApiDocument(
     const operation: OperationObject = {
       ...Object.fromEntries(META_KEYS.filter((k) => meta[k] !== undefined).map((k) => [k, meta[k]])),
       ...(parameters.length > 0 && { parameters }),
-      // required unless the body schema accepts undefined (e.g. `.optional()`)
+      // Always required: the core rejects a request without a JSON body (415/400) even when the schema accepts undefined.
       ...(body && {
         requestBody: {
-          required: !(req?.body && (await acceptsUndefined(req.body))),
+          required: true,
           content: { 'application/json': { schema: body } },
         },
       }),
