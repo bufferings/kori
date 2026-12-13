@@ -125,6 +125,11 @@ describe('JSON request bodies need a JSON content-type', () => {
     const res = await (await make()).fetch(post('/v', '{'));
     expect([res.status, await res.text()]).toEqual([400, 'custom 400']);
   });
+
+  test('malformed JSON through bodyJson() alone is 400, not 500', async () => {
+    const res = await (await make()).fetch(post('/j', '{'));
+    expect([res.status, await res.text()]).toEqual([400, 'custom 400']);
+  });
 });
 
 describe('error handlers that throw', () => {
