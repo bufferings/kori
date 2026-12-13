@@ -1,0 +1,20 @@
+# Kori rewrite (PLAN-Zprime): release freeze
+
+While the rewrite is in progress, no package in this repository can be published.
+These packages are marked `"private": true` (their `description` says so) and must be made public again in PR 12:
+
+- `@korix/kori`
+- `@korix/std-schema-adapter`
+- `@korix/openapi-plugin`
+- `@korix/std-schema-openapi-plugin`
+- `@korix/openapi-swagger-ui-plugin`
+- `@korix/nodejs-server`
+
+`@korix/example`, `@korix/script` and `@korix/eslint-config` were private before the rewrite and stay private.
+
+Why nothing is published: `changeset publish` (run by `.github/workflows/release.yml`) only publishes packages whose
+package.json is not private. With every package private, its publish plan is empty, and since
+`privatePackages` defaults to `{ version: false, tag: false }` in @changesets/cli 3, `changeset version` bumps nothing,
+keeps the pending changesets, and no git tag is made for a private package.
+
+PR 12: remove `"private": true` and the description suffix from the six packages above, and delete this file.

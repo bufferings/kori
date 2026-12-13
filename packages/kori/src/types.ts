@@ -55,7 +55,8 @@ export type SchemaOut<S> = S extends StandardSchema<unknown, infer O> ? O : neve
 export type KoriRequest<Params = {}> = {
   /**
    * The incoming Request. Once the body was read (bodyJson, bodyText or body validation), each call returns a
-   * new Request rebuilt from the cached body, so it can be read again.
+   * new Request rebuilt from the cached bytes (without content-length), so it can be read again. Called while that
+   * read is still in flight (not awaited yet), it returns the original Request, whose body is already in use.
    */
   raw(): Request;
   url(): URL;
@@ -71,7 +72,10 @@ export type KoriRequest<Params = {}> = {
   queries(): Record<string, string[]>;
   header(name: string): string | undefined;
   headers(): Headers;
-  /** The body is read once; bodyJson, bodyText and body validation share that read. */
+  /**
+   * The body is read once; bodyJson, bodyText and body validation share that read. bodyJson and body validation
+   * need a JSON content-type (application/json or any +json type), else they throw HttpError(415).
+   */
   bodyJson(): Promise<unknown>;
   bodyText(): Promise<string>;
 };
@@ -253,6 +257,6 @@ export type KoriOptions = {
     404?: (request: Request) => MaybePromise<Response>;
     500?: (error: unknown, request: Request) => MaybePromise<Response>;
   };
-  /** responseSchema at runtime: 'strict' (default) checks status and body; 'off' only types them. */
+  /** responseSchema at runtime: 'strict' (default) checks the status, and the body when it is JSON; 'off' only types them. */
   responseValidation?: 'strict' | 'off';
 };
