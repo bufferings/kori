@@ -296,14 +296,11 @@ importers:
       '@korix/script':
         specifier: workspace:*
         version: link:../script
-      '@standard-schema/spec':
-        specifier: 1.1.0
-        version: 1.1.0
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.7
       arktype:
-        specifier: ^3.0.4
+        specifier: 3.0.4
         version: 3.0.4
       rimraf:
         specifier: 'catalog:'
@@ -315,7 +312,7 @@ importers:
         specifier: 'catalog:'
         version: 6.0.3
       valibot:
-        specifier: ^1.6.0
+        specifier: 1.6.0
         version: 1.6.0(typescript@6.0.3)
       vitest:
         specifier: 'catalog:'

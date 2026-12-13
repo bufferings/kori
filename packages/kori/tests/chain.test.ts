@@ -3,14 +3,14 @@ import { z } from 'zod';
 
 import { type Ctx, createKori, defineKoriPlugin, HttpError, KoriError, withResponses } from '../src/index.js';
 
-import { memoryLogger, post, quiet, req } from './test-utils.js';
+import { memoryLogger, post, quiet, req, testValidator } from './test-utils.js';
 
 type User = { id: string };
 
 describe('steps', () => {
   test('withReq adds typed request context; a Response rejects; nothing passes', async () => {
     const order: string[] = [];
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     const authed = app
       .onRequest(() => {
         order.push('log');
@@ -34,7 +34,7 @@ describe('steps', () => {
   test('a step typed for less fits a chain with more', async () => {
     const requireAdmin = (ctx: Ctx<object, { user: User }>) =>
       ctx.req.user.id === 'admin' ? undefined : ctx.res.forbidden();
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     const admin = app
       .onRequest((ctx) => ctx.withReq({ user: { id: ctx.req.query('u') ?? '' } }))
       .prefix('/admin')
@@ -46,7 +46,7 @@ describe('steps', () => {
   });
 
   test('a withReq key that shadows a built-in fails at runtime too', async () => {
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     // @ts-expect-error also a compile error; checked here at runtime
     const bad = app.onRequest((ctx) => ctx.withReq({ raw: 1 }));
     bad.get('/x', (ctx) => ctx.res.text('x'));
@@ -55,7 +55,7 @@ describe('steps', () => {
   });
 
   test('values are immutable: a route runs only its own chain', async () => {
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     const a = app.onRequest((ctx) => ctx.withReq({ tag: 'a' }));
     const b = app.onRequest((ctx) => ctx.withReq({ tag: 'b' }));
     a.get('/a', (ctx) => ctx.res.text(ctx.req.tag));
@@ -69,7 +69,7 @@ describe('steps', () => {
 describe('onError and onResponse', () => {
   test('onError handles what is written after it, innermost first', async () => {
     const seen: string[] = [];
-    const app = createKori({ logger: quiet() })
+    const app = createKori({ validator: testValidator, logger: quiet() })
       .onError((ctx, err) => {
         seen.push('outer');
         return ctx.res.json({ outer: String(err) }, 500);
@@ -96,7 +96,7 @@ describe('onError and onResponse', () => {
   });
 
   test('HttpError without onError becomes its status and details', async () => {
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     app.get('/x', () => {
       throw new HttpError(422, 'nope', { field: 'a' });
     });
@@ -106,7 +106,7 @@ describe('onError and onResponse', () => {
   });
 
   test('onResponse sees every response after it, and may replace it', async () => {
-    const app = createKori({ logger: quiet() }).onResponse((ctx, res) =>
+    const app = createKori({ validator: testValidator, logger: quiet() }).onResponse((ctx, res) =>
       ctx.res.withHeaders(res, { 'x-seen': String(res.status) }),
     );
     const guarded = app.onRequest((ctx) => ctx.res.unauthorized());
@@ -123,7 +123,7 @@ describe('onError and onResponse', () => {
 
   test('defers run after the response, last registered first, even after an error', async () => {
     const seen: string[] = [];
-    const app = createKori({ logger: quiet() }).onRequest((ctx) => {
+    const app = createKori({ validator: testValidator, logger: quiet() }).onRequest((ctx) => {
       ctx.defer((res) => void seen.push(`first ${res.status}`));
     });
     app.get('/e', (ctx) => {
@@ -139,7 +139,9 @@ describe('onError and onResponse', () => {
 
 describe('notFound(handler)', () => {
   test('runs through the chain of the value it is registered on', async () => {
-    const app = createKori({ logger: quiet() }).onResponse((ctx, res) => ctx.res.withHeaders(res, { 'x-app': '1' }));
+    const app = createKori({ validator: testValidator, logger: quiet() }).onResponse((ctx, res) =>
+      ctx.res.withHeaders(res, { 'x-app': '1' }),
+    );
     app.notFound((ctx) => ctx.res.json({ missing: ctx.req.path() }, 404));
     app.get('/a', (ctx) => ctx.res.text('a'));
     const server = await app.ready();
@@ -150,7 +152,7 @@ describe('notFound(handler)', () => {
   });
 
   test('can be registered once per app', () => {
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     app.notFound((ctx) => ctx.res.notFound());
     expect(() => app.prefix('/x').notFound((ctx) => ctx.res.notFound())).toThrow(KoriError);
   });
@@ -159,7 +161,7 @@ describe('notFound(handler)', () => {
 describe('validation', () => {
   test('params, query and body are validated after the steps, before the handler', async () => {
     const order: string[] = [];
-    const app = createKori({ logger: quiet() }).onRequest(() => {
+    const app = createKori({ validator: testValidator, logger: quiet() }).onRequest(() => {
       order.push('step');
     });
     app.post('/items/:id', {
@@ -184,7 +186,7 @@ describe('validation', () => {
 
   test('response validation: undeclared status or wrong body is a 500 in strict, passes when off', async () => {
     const build = (responseValidation: 'strict' | 'off') => {
-      const app = createKori({ logger: quiet(), responseValidation });
+      const app = createKori({ validator: testValidator, logger: quiet(), responseValidation });
       app.get('/wrong', {
         responseSchema: { '200': z.object({ a: z.number() }) },
         handler: (ctx) => ctx.res.json({ a: 'x' }),
@@ -211,7 +213,9 @@ describe('plugins', () => {
     const audit = defineKoriPlugin('audit')
       .needs<{ req: { user: User } }>()
       .onRequest((ctx) => ctx.withReq({ auditId: `a-${ctx.req.user.id}` }));
-    const app = createKori({ logger: quiet() }).onRequest((ctx) => ctx.withReq({ user: { id: 'u' } }));
+    const app = createKori({ validator: testValidator, logger: quiet() }).onRequest((ctx) =>
+      ctx.withReq({ user: { id: 'u' } }),
+    );
     const withAudit = app.applyPlugin(audit);
     withAudit.get('/x', (ctx) => ctx.res.text(ctx.req.auditId));
     const server = await app.ready();
@@ -226,7 +230,7 @@ describe('plugins', () => {
     const health = defineKoriPlugin('health')
       .onStart((ctx) => ctx.withEnv({ started: 'yes' }))
       .get('/health', (ctx) => ctx.res.json({ ok: ctx.env.started }));
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     app.prefix('/api').applyPlugin(health);
     const server = await app.ready();
     expect(await (await server.fetch(req('/api/health'))).json()).toEqual({ ok: 'yes' });
@@ -241,7 +245,7 @@ describe('plugins', () => {
       },
       { '401': ErrorBody },
     );
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     app.onRequest(requireUser).get('/me', (ctx) => ctx.res.json(ctx.req.user));
     app.get('/health', (ctx) => ctx.res.text('ok'));
     const routes = (await app.ready()).routes();
@@ -254,7 +258,7 @@ describe('plugins', () => {
 describe('logger', () => {
   test('ctx.log() uses the logger factory with method and path', async () => {
     const { lines, factory } = memoryLogger();
-    const app = createKori({ logger: factory });
+    const app = createKori({ validator: testValidator, logger: factory });
     app.get('/l', (ctx) => {
       ctx.log().info('hello', { a: 1 });
       return ctx.res.text('l');

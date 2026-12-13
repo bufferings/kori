@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { createKori, HttpError } from '../src/index.js';
 
-import { memoryLogger, post, quiet, req } from './test-utils.js';
+import { memoryLogger, post, quiet, req, testValidator } from './test-utils.js';
 
 describe('release freeze', () => {
   const frozen = [
@@ -28,7 +28,7 @@ describe('release freeze', () => {
 
 describe('response validation', () => {
   test('a rebuilt response drops content-length and keeps other headers', async () => {
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     app.get('/cl', {
       responseSchema: { '200': z.object({ id: z.number() }) },
       handler: (ctx) => ctx.res.json({ id: 1, password: 'x' }, 200, { 'content-length': '26', 'x-kept': 'yes' }),
@@ -40,7 +40,7 @@ describe('response validation', () => {
   });
 
   test('a non-JSON body is not validated, only its status', async () => {
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     app.get('/txt', { responseSchema: { '200': z.string() }, handler: (ctx) => ctx.res.text('hello') });
     app.get('/bad', { responseSchema: { '200': z.string() }, handler: (ctx) => ctx.res.text('x', 201) });
     const server = await app.ready();
@@ -50,7 +50,7 @@ describe('response validation', () => {
   });
 
   test('a +json body is validated', async () => {
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     app.get('/p', {
       responseSchema: { '200': z.object({ a: z.number() }) },
       handler: (ctx) => ctx.res.json({ a: 'no' }, 200, { 'content-type': 'application/problem+json' }),
@@ -59,7 +59,7 @@ describe('response validation', () => {
   });
 
   test('a bodiless response on a status whose schema needs a body fails, except 204/205/304 and HEAD', async () => {
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     const schema = z.object({ ok: z.boolean() });
     app.get('/e', { responseSchema: { '200': schema }, handler: (ctx) => ctx.res.empty(200) });
     app.get('/opt', { responseSchema: { '200': schema.optional() }, handler: (ctx) => ctx.res.empty(200) });
@@ -74,7 +74,7 @@ describe('response validation', () => {
 
 describe('request body cache', () => {
   test('raw() after a read returns the same bytes and no stale content-length', async () => {
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     app.post('/raw', async (ctx) => {
       await ctx.req.bodyText();
       const raw = ctx.req.raw();
@@ -91,7 +91,11 @@ describe('request body cache', () => {
 
 describe('JSON request bodies need a JSON content-type', () => {
   const make = () => {
-    const app = createKori({ logger: quiet(), errors: { 400: () => new Response('custom 400', { status: 400 }) } });
+    const app = createKori({
+      validator: testValidator,
+      logger: quiet(),
+      errors: { 400: () => new Response('custom 400', { status: 400 }) },
+    });
     app.post('/v', {
       requestSchema: { body: z.object({ x: z.number() }) },
       handler: (ctx) => ctx.res.json(ctx.req.validatedBody()),
@@ -144,7 +148,7 @@ describe('error handlers that throw', () => {
     ['errors[400] (validation)', { errors: { 400: boom } }, '/q'],
   ])('%s throwing answers the default 500 and logs', async (_, opts, path) => {
     const mem = memoryLogger();
-    const app = createKori({ logger: mem.factory, ...opts });
+    const app = createKori({ validator: testValidator, logger: mem.factory, ...opts });
     app.get('/u/:id', (ctx) => ctx.res.text(ctx.req.param('id')));
     app.get('/err', () => {
       throw new Error('route failed');
@@ -159,7 +163,7 @@ describe('error handlers that throw', () => {
 
 describe('own-property key checks', () => {
   test('withReq and withEnv may add keys named like Object.prototype members', async () => {
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     app
       .onStart((ctx) => ctx.withEnv({ constructor: 'env' }))
       .onRequest((ctx) => ctx.withReq({ toString: 'req' }))
@@ -171,7 +175,7 @@ describe('own-property key checks', () => {
 
 describe('HEAD', () => {
   test('the 400 for a malformed path has no body', async () => {
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     app.get('/u/:id', (ctx) => ctx.res.text(ctx.req.param('id')));
     const res = await (await app.ready()).fetch(req('/u/%E0', { method: 'HEAD' }));
     expect(res.status).toBe(400);
@@ -179,7 +183,7 @@ describe('HEAD', () => {
   });
 
   test('HttpError statuses still pass through', async () => {
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     app.get('/h', () => {
       throw new HttpError(418, 'teapot');
     });

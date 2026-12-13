@@ -48,26 +48,24 @@
   },
   "scripts": {
     "clean": "rimraf dist *.tsbuildinfo .turbo .tsup",
-    "typecheck": "echo 'typecheck: rewrite pending (PLAN-Zprime PR 3), skipped'",
-    "lint": "echo 'lint: rewrite pending (PLAN-Zprime PR 3), skipped'",
-    "build": "echo 'build: rewrite pending (PLAN-Zprime PR 3), skipped'",
-    "test": "echo 'test: rewrite pending (PLAN-Zprime PR 3), skipped'",
-    "test:watch": "echo 'test:watch: rewrite pending (PLAN-Zprime PR 3), skipped'"
+    "typecheck": "tsc --noEmit",
+    "lint": "ks check-barrel-internal",
+    "build": "tsdown --tsconfig tsconfig.build.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "peerDependencies": {
-    "@korix/kori": "workspace:*",
-    "@standard-schema/spec": "^1.1.0"
+    "@korix/kori": "workspace:*"
   },
   "devDependencies": {
     "@korix/kori": "workspace:*",
     "@korix/script": "workspace:*",
-    "@standard-schema/spec": "1.1.0",
     "@types/node": "catalog:",
-    "arktype": "^3.0.4",
+    "arktype": "3.0.4",
     "rimraf": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
-    "valibot": "^1.6.0",
+    "valibot": "1.6.0",
     "vitest": "catalog:",
     "zod": "4.6.7"
   }

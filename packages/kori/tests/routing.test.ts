@@ -5,10 +5,10 @@ import { z } from 'zod';
 
 import { createKori } from '../src/index.js';
 
-import { post, quiet, req } from './test-utils.js';
+import { post, quiet, req, testValidator } from './test-utils.js';
 
 function routingApp() {
-  const app = createKori({ logger: quiet() });
+  const app = createKori({ validator: testValidator, logger: quiet() });
   app.get('/u/:id{[0-9]+}', (ctx) => ctx.res.json({ id: ctx.req.param('id') }));
   app.get('/o/:a/:b?', (ctx) => ctx.res.json(ctx.req.params()));
   app.get('/w/new', (ctx) => ctx.res.json({ w: 'static' }));
@@ -69,7 +69,7 @@ describe('routing', () => {
   });
 
   test('the query string and fragment are not part of the path', async () => {
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     app.get('/q/:id', (ctx) =>
       ctx.res.json({ id: ctx.req.param('id'), path: ctx.req.path(), a: ctx.req.query('a'), u: ctx.req.url().search }),
     );
@@ -79,7 +79,7 @@ describe('routing', () => {
   });
 
   test('prefixes join, and the path template is the full path', async () => {
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     const v1 = app.prefix('/v1/').prefix('/org/:org');
     v1.get('/users/:id', (ctx) =>
       ctx.res.json({ org: ctx.req.param('org'), id: ctx.req.param('id'), t: ctx.req.pathTemplate() }),
@@ -97,6 +97,7 @@ describe('routing', () => {
 describe('errors option', () => {
   function errorsApp() {
     const app = createKori({
+      validator: testValidator,
       logger: quiet(),
       errors: {
         400: (e) => Response.json({ code: 'bad', where: e.in }, { status: 400 }),
@@ -140,7 +141,7 @@ describe('errors option', () => {
 
   test('defaults without the option', async () => {
     const { lines, factory } = (await import('./test-utils.js')).memoryLogger();
-    const app = createKori({ logger: factory });
+    const app = createKori({ validator: testValidator, logger: factory });
     app.post('/v', {
       requestSchema: { body: z.object({ n: z.number() }) },
       handler: (ctx) => ctx.res.json(ctx.req.validatedBody()),
@@ -160,10 +161,15 @@ describe('errors option', () => {
   });
 
   test('errors[404] overrides the notFound option', async () => {
-    const app = createKori({ logger: quiet(), notFound: () => new Response('nf-option', { status: 404 }) });
+    const app = createKori({
+      validator: testValidator,
+      logger: quiet(),
+      notFound: () => new Response('nf-option', { status: 404 }),
+    });
     app.get('/a', (ctx) => ctx.res.text('a'));
     expect(await (await (await app.ready()).fetch(req('/b'))).text()).toBe('nf-option');
     const app2 = createKori({
+      validator: testValidator,
       logger: quiet(),
       notFound: () => new Response('nf-option', { status: 404 }),
       errors: { 404: () => new Response('nf-errors', { status: 404 }) },

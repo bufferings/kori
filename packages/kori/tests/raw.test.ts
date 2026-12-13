@@ -3,11 +3,11 @@ import { z } from 'zod';
 
 import { createKori } from '../src/index.js';
 
-import { post, quiet, req } from './test-utils.js';
+import { post, quiet, req, testValidator } from './test-utils.js';
 
 describe('ctx.req.raw()', () => {
   test('after body validation, raw().json() reads the body again', async () => {
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     app.post('/v', {
       requestSchema: { body: z.object({ a: z.number() }) },
       handler: async (ctx) => {
@@ -21,7 +21,7 @@ describe('ctx.req.raw()', () => {
   });
 
   test('after bodyJson(), raw() keeps method, url and headers', async () => {
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     app.post('/b', async (ctx) => {
       await ctx.req.bodyJson();
       const raw = ctx.req.raw();
@@ -34,7 +34,7 @@ describe('ctx.req.raw()', () => {
 
   test('before any read, raw() is the incoming Request', async () => {
     let seen: Request | undefined;
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     app.post('/r', async (ctx) => {
       seen = ctx.req.raw();
       return ctx.res.text(await seen.text());
@@ -46,7 +46,7 @@ describe('ctx.req.raw()', () => {
   });
 
   test('GET: bodyText() is empty and raw() is still usable', async () => {
-    const app = createKori({ logger: quiet() });
+    const app = createKori({ validator: testValidator, logger: quiet() });
     app.get('/g', async (ctx) => ctx.res.json({ t: await ctx.req.bodyText(), m: ctx.req.raw().method }));
     const server = await app.ready();
     expect(await (await server.fetch(req('/g'))).json()).toEqual({ t: '', m: 'GET' });

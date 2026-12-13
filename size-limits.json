@@ -1,8 +1,11 @@
 {
   "enforce": true,
-  "core": { "package": "kori", "max": 1000 },
+  "core": {
+    "package": "kori",
+    "max": 1000
+  },
   "total": {
-    "packages": ["kori"],
+    "packages": ["kori", "std-schema-adapter"],
     "max": 2500
   },
   "noNodeImports": ["kori"]
