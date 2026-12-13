@@ -19,9 +19,8 @@
     "packages/openapi-swagger-ui-plugin/scripts/**",
     ".baseline",
     "bench/**",
-    // Rewrite pending (PLAN-Zprime): these packages still use the old core API and are rebuilt in later PRs.
+    // Rewrite pending: these packages still use the old core API and are rebuilt in later PRs.
     // Their package.json scripts skip build/typecheck/lint/test until then. Remove each line with its PR.
-    "packages/nodejs-server/**", // PR 7
     "packages/example/**" // PR 11
   ],
   "rules": {
