@@ -157,6 +157,7 @@ export async function startApp(root: Root): Promise<KoriServer> {
       ...(requestSchema && { requestSchema }),
       ...(responseSchema && { responseSchema }),
       stepResponses: requestHooks.reduce((acc, fn) => ({ ...acc, ...(fn as Declared)[RESPONSES] }), {}),
+      meta: r.spec.meta ?? {},
     };
   });
 
