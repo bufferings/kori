@@ -1,6 +1,8 @@
 // JSON Schema `$defs` -> OpenAPI `components.schemas`. Converters such as zod's emit named schemas (`.meta({ id })`)
 // as `$defs` with `$ref: "#/$defs/Name"`; inside an OpenAPI document that ref resolves against the document root,
-// where no `$defs` exist. The registry moves each definition to `components.schemas` and rewrites the refs.
+// where no `$defs` exist. The registry moves each definition to `components.schemas` and rewrites the refs. A schema
+// that refers to its own root (`$ref: "#"`, e.g. a recursive zod schema without an id) is itself hoisted, under a
+// name the caller gives, since `#` would point at the document root. Names are sanitized to `[a-zA-Z0-9._-]`.
 type Json = Record<string, unknown>;
 
 const DEFS = '#/$defs/';
@@ -12,9 +14,14 @@ const NAME_MAP = new Set(['properties', 'patternProperties', 'dependentSchemas',
 
 const decode = (token: string) => token.replace(/~1/g, '/').replace(/~0/g, '~');
 const encode = (name: string) => name.replace(/~/g, '~0').replace(/\//g, '~1');
+/** A component name (OpenAPI: `^[a-zA-Z0-9._-]+$`). */
+export const sanitize = (name: string): string => name.replace(/[^a-zA-Z0-9._-]/g, '_') || '_';
 
-/** Copies a schema, replacing each `$ref` into `#/$defs/` by `replace(name, restOfPointer)`. */
-function mapRefs(value: unknown, replace: (name: string, rest: string) => unknown, isNameMap = false): unknown {
+/**
+ * Copies a schema, replacing each local `$ref` by `replace(name, restOfPointer)`: `name` is the `$defs` entry for
+ * `#/$defs/Name/...`, `null` for any other pointer into the schema itself (`#`, `#/properties/...`).
+ */
+function mapRefs(value: unknown, replace: (name: string | null, rest: string) => unknown, isNameMap = false): unknown {
   if (Array.isArray(value)) {
     return value.map((item) => mapRefs(item, replace));
   }
@@ -29,6 +36,9 @@ function mapRefs(value: unknown, replace: (name: string, rest: string) => unknow
       const [token = '', ...rest] = child.slice(DEFS.length).split('/');
       return [key, replace(decode(token), rest.map((r) => '/' + r).join(''))];
     }
+    if (key === '$ref' && typeof child === 'string' && (child === '#' || child.startsWith('#/'))) {
+      return [key, replace(null, child.slice(1))];
+    }
     return [key, LITERAL.has(key) ? child : mapRefs(child, replace, NAME_MAP.has(key))];
   });
   return Object.fromEntries(entries); // own properties, so a key such as "__proto__" is kept
@@ -40,28 +50,43 @@ function mapRefs(value: unknown, replace: (name: string, rest: string) => unknow
  * identity is merged; a different definition under a taken name gets `Name_2`, `Name_3`, ...
  */
 export type DefsRegistry = {
-  /** The schema without `$defs`, its refs pointing at `components.schemas`. */
-  hoist(schema: Json): Json;
+  /**
+   * The schema without `$defs`, its refs pointing at `components.schemas`. A schema referring to its root becomes
+   * `{ $ref }` to a component named `rootName`.
+   */
+  hoist(schema: Json, rootName?: string): Json;
   /** The component a whole-component ref (`#/components/schemas/Name`) points to. */
   resolve(ref: unknown): Json | undefined;
   components(): Record<string, Json>;
 };
 
-export function createDefsRegistry(): DefsRegistry {
+/** `reserved`: names already taken (e.g. the user's own `components.schemas`); a hoisted schema never gets one. */
+export function createDefsRegistry(reserved: Iterable<string> = []): DefsRegistry {
   const schemas = new Map<string, Json>(); // Maps keep any name (including "__proto__") as a plain key
-  const identityOfName = new Map<string, string>();
+  const identityOfName = new Map<string, string>([...reserved].map((n) => [n, '']));
   const nameOfIdentity = new Map<string, string>();
 
-  const hoist = (schema: Json): Json => {
+  const hoist = (schema: Json, rootName = 'Schema'): Json => {
     const { $defs, ...rest } = schema;
-    if (!$defs || typeof $defs !== 'object') {
+    const hasDefs = !!$defs && typeof $defs === 'object';
+    let rootRef = false;
+    mapRefs(schema, (n) => void (n === null && (rootRef = true)));
+    if (!hasDefs && !rootRef) {
       return schema;
     }
-    const local = new Map(Object.entries($defs as Record<string, Json>));
+    const local = new Map(Object.entries(hasDefs ? ($defs as Record<string, Json>) : {}));
+    let rootKey = rootName;
+    for (let i = 2; local.has(rootKey); i++) {
+      rootKey = `${rootName}_${i}`;
+    }
+    if (rootRef) {
+      local.set(rootKey, rest);
+    }
+    const key = (n: string | null) => n ?? rootKey;
     const direct = new Map(
       [...local].map(([name, def]) => {
         const refs = new Set<string>();
-        mapRefs(def, (n) => void (local.has(n) && refs.add(n)));
+        mapRefs(def, (n) => void (local.has(key(n)) && refs.add(key(n))));
         return [name, refs] as const;
       }),
     );
@@ -78,7 +103,7 @@ export function createDefsRegistry(): DefsRegistry {
       const id = identity(name);
       let final = nameOfIdentity.get(id);
       for (let i = 1; final === undefined; i++) {
-        const candidate = i === 1 ? name : `${name}_${i}`;
+        const candidate = i === 1 ? sanitize(name) : `${sanitize(name)}_${i}`;
         if (!identityOfName.has(candidate)) {
           identityOfName.set(candidate, id);
           nameOfIdentity.set(id, candidate);
@@ -88,14 +113,14 @@ export function createDefsRegistry(): DefsRegistry {
       names.set(name, final);
     }
     const rewrite = (v: unknown) =>
-      mapRefs(v, (name, rest) => `${COMPONENTS}${encode(names.get(name) ?? name)}${rest}`) as Json;
+      mapRefs(v, (n, rest) => `${COMPONENTS}${encode(names.get(key(n)) ?? sanitize(key(n)))}${rest}`) as Json;
     for (const [name, def] of local) {
       const final = names.get(name) ?? name;
       if (!schemas.has(final)) {
         schemas.set(final, rewrite(def));
       }
     }
-    return rewrite(rest);
+    return rootRef ? { $ref: `${COMPONENTS}${encode(names.get(rootKey) ?? rootKey)}` } : rewrite(rest);
   };
 
   const resolve = (ref: unknown) =>
