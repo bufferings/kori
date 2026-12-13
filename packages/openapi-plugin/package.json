@@ -48,12 +48,11 @@
   },
   "scripts": {
     "clean": "rimraf dist *.tsbuildinfo .turbo .tsup",
-    "typecheck": "echo 'typecheck: rewrite pending (PLAN-Zprime PR 5), skipped'",
-    "lint": "echo 'lint: rewrite pending (PLAN-Zprime PR 5), skipped'",
-    "build": "echo 'build: rewrite pending (PLAN-Zprime PR 5), skipped'",
-    "test": "echo 'test: rewrite pending (PLAN-Zprime PR 5), skipped'",
-    "test:watch": "echo 'test:watch: rewrite pending (PLAN-Zprime PR 5), skipped'",
-    "sync:version": "ks sync-version version/version.ts && oxfmt src/version/version.ts"
+    "typecheck": "tsc --noEmit",
+    "lint": "ks check-barrel-internal",
+    "build": "tsdown --tsconfig tsconfig.build.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "peerDependencies": {
     "@korix/kori": "workspace:*",
@@ -62,11 +61,14 @@
   "devDependencies": {
     "@korix/kori": "workspace:*",
     "@korix/script": "workspace:*",
+    "@korix/std-schema-adapter": "workspace:*",
+    "@seriousme/openapi-schema-validator": "2.12.0",
     "@types/node": "catalog:",
     "openapi3-ts": "4.6.2",
     "rimraf": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "zod": "4.6.7"
   }
 }
