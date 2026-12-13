@@ -478,16 +478,17 @@ const failed = (fn: StepOp['fn'], ctx: object): unknown => {
 const REPLIED = new WeakMap<Response, unknown>();
 type Check = { where: string; isHead: boolean; rt: Runtime; log: () => Logger; any?: boolean | undefined };
 // Status (c.any: an undeclared status passes unchecked); the body only when it is JSON. No body is checked as
-// `undefined` (fails a schema that needs one), except on statuses that never carry one and for HEAD. 'strict': a mismatch throws (500), a valid body is sent as the
-// schema output. 'log': a mismatch is logged, and the handler's response is always sent unchanged.
+// `undefined` (fails a schema that needs one), except on statuses that never carry one and for HEAD. A mismatch is
+// always logged. 'strict': it then throws (onErrors in scope, else 500), a valid body is sent as the schema output.
+// 'log': the handler's response is always sent unchanged.
 async function checkResponse(out: Response, rs: Record<string, StandardSchema>, c: Check): Promise<Response> {
   const strict = c.rt.options.responseValidation !== 'log';
   const fail = (what: string, issues: unknown = [{ message: what.trim() }]) => {
     const msg = `Kori: ${c.where}${what}`;
+    c.log().error(msg, { route: c.where, status: out.status, issues }); // always, so an onError cannot hide it
     if (strict) {
       throw new KoriError(msg);
     }
-    c.log().error(msg, { route: c.where, status: out.status, issues });
     return out;
   };
   const schema = rs[String(out.status)];

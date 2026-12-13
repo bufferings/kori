@@ -61,6 +61,7 @@ const audit = defineKoriPlugin('audit')
 
 const app = createKori();
 const authed = app.onRequest((ctx) =>
+  // demo only: verify a real token or session here
   ctx.withReq({ user: { id: ctx.req.header('x-user') ?? 'anonymous' } }),
 );
 

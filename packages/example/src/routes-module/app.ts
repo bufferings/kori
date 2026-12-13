@@ -16,6 +16,7 @@ export const api = app.prefix('/api').onRequest((ctx) => ctx.withReq({ requestId
 /** Routes that need a user: the x-user-id header, else 401. */
 export const requireUser = withResponses(
   (ctx) => {
+    // demo only: verify a real token or session here
     const userId = ctx.req.header('x-user-id');
     if (!userId) {
       return ctx.res.reply(401, { error: 'Sign in first' });

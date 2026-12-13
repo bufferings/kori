@@ -20,6 +20,7 @@ const User = z
 
 const requireUser = withResponses(
   (ctx) => {
+    // demo only: verify a real token or session here
     const userId = ctx.req.header('x-user-id');
     if (!userId) {
       return ctx.res.reply(401, { error: 'Sign in first' });
@@ -138,6 +139,43 @@ const openApi = stdSchemaOpenApi({
 ```
 
 `swaggerUi({ path, openApiPath, title })` のデフォルトは、`/docs`、`/openapi.json`、`API Docs` です。どちらのプラグインのパスも、適用した場所からの相対パスです。`app.prefix('/api').applyPlugin(swaggerUi())` は `/api/docs` を配信し、`/api/openapi.json` を読みに行きます。
+
+## requireOneOfと組み合わせる {#with-require-one-of}
+
+[`requireOneOf`](./http#require-one-of) はプラグインのルートもチェックするので、それらを `public` に挙げるまで `ready()` は失敗します。ドキュメント、Swagger UIのページ、そのアセットファイルひとつひとつを挙げます。
+
+```ts
+import { createKori, type Ctx, requireOneOf } from '@korix/kori';
+import { swaggerUi } from '@korix/openapi-swagger-ui-plugin';
+import { stdSchemaOpenApi } from '@korix/std-schema-openapi-plugin';
+
+function requireUser(ctx: Ctx<object, object>) {
+  // demo only: verify a real token or session here
+  if (!ctx.req.header('authorization')) {
+    return ctx.res.unauthorized();
+  }
+}
+
+const docsRoutes = [
+  'GET /openapi.json',
+  'GET /docs',
+  'GET /docs/swagger-ui.css',
+  'GET /docs/swagger-ui-bundle.js',
+  'GET /docs/swagger-ui-standalone-preset.js',
+];
+
+const app = createKori().onStart(
+  requireOneOf([requireUser], { public: docsRoutes }),
+);
+app.applyPlugin(
+  stdSchemaOpenApi({ info: { title: 'Users API', version: '1.0.0' } }),
+);
+app.applyPlugin(swaggerUi());
+
+app.onRequest(requireUser).get('/me', (ctx) => ctx.res.text('ok'));
+```
+
+`path` を変えたときやプレフィックスの下に置いたときは、実際に配信されるパスを挙げます。足りないルートは `ready()` のエラーにすべて出ます。起動できるアプリなら、`(await app.ready()).routes()` で全ルートの一覧が得られます。
 
 ## ほかのスキーマライブラリ
 

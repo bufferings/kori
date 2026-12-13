@@ -84,8 +84,10 @@ $ curl -X POST localhost:3000/users \
 {"error":"Invalid body","in":"body","issues":[{"message":"Too small: expected string to have >=1 characters","path":["name"]},{"message":"Invalid input: expected number, received string","path":["age"]}]}
 ```
 
-A body that is not JSON gets `415 {"error":"Unsupported Media Type"}`. See
-[Validation](./validation) for the details.
+A request whose content type is not JSON gets
+`415 {"error":"Unsupported Media Type"}`. Malformed JSON sent with a JSON
+content type is a `400 Invalid body` (the issue is "Body is not valid JSON").
+See [Validation](./validation) for the details.
 
 ## Splitting routes into files
 

@@ -69,6 +69,11 @@ describe('extractBlocks', () => {
     const blocks = extractBlocks(md('````md', '```ts', 'x', '```', '````', '```ts', 'y', '```'));
     expect(blocks.map((b) => b.code)).toEqual(['y']);
   });
+
+  test('a fence indented 4+ spaces in a nested list is found and dedented', () => {
+    const blocks = extractBlocks(md('- a', '  - b', '', '    ```ts', '    const a = 1;', '      a;', '    ```'));
+    expect(blocks.map((b) => [b.line, b.code])).toEqual([[5, 'const a = 1;\n  a;']]);
+  });
 });
 
 describe('toUnits', () => {

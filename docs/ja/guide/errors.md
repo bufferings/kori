@@ -118,6 +118,7 @@ const users = new Map([['u1', { id: 'u1', name: 'Mitz' }]]);
 
 const requireUser = withResponses(
   (ctx) => {
+    // demo only: verify a real token or session here
     const userId = ctx.req.header('x-user-id');
     if (!userId) {
       return ctx.res.reply(401, { error: 'Sign in first' });

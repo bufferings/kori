@@ -83,6 +83,7 @@ app.get('/me', (ctx) => ctx.res.json({ id: 1 }));
 import { createKori, type Ctx, requireOneOf } from '@korix/kori';
 
 function requireUser(ctx: Ctx<object, object>) {
+  // demo only: verify a real token or session here
   if (!ctx.req.header('authorization')) {
     return ctx.res.unauthorized();
   }
@@ -106,4 +107,6 @@ KoriError: Kori: requireOneOf(requireUser) failed:
 
 - `steps` には、`onRequest` に渡すのと同じ関数の値を渡します（`withResponses` で作ったコピーは、元の関数として数えます）。
 - `public` の各項目は `'METHOD /path'` の形で、パスは登録されたとおりのフルパスです。どのルートにもマッチしない項目も失敗になるので、リストが古いまま残ることはありません。
-- チェックの対象は、その下のルートだけではなく、アプリのすべてのルートです。ほかの `onStart` と同じく、どこかのルートが使う値に付けなければなりません。ルートの値に付けるのが自然です。
+- チェックの対象は、その下のルートだけではなく、アプリのすべてのルートです。ほかの `onStart` と同じく、どこかのルートが使う値に付けなければなりません。`createKori()` が返す値（ルート値）に付けてください。すべてのルートがこの値を使います。
+- `createKori({ unattached: 'warn' })` のときは、どのルートも使わない値に付けた `requireOneOf` はログの警告になるだけです。チェックは実行されず、ガードのないルートもそのまま配信されます。デフォルト（`'error'`）なら `ready()` が失敗します。
+- プラグインが追加するルートもチェックの対象です。OpenAPIとSwagger UIのプラグインを使うときは、そのルートを `public` に挙げます。ドキュメント、Swagger UIのページ、そのアセットファイルひとつひとつです（[OpenAPI](./openapi#with-require-one-of) を参照）。足りないルートは `ready()` のエラーにすべて出ます。

@@ -255,4 +255,29 @@ describe("responseValidation: 'log'", () => {
     }
     expect(await (await fetch(req('/valid'))).json()).toEqual({ a: 1 });
   });
+
+  test("'strict': a mismatch is logged even when an onError or errors[500] answers it", async () => {
+    const make = (onError: boolean) => {
+      const mem = memoryLogger();
+      const errors = { 500: () => new Response('custom', { status: 500 }) };
+      const base = createKori({ logger: mem.factory, validator: testValidator, ...(!onError && { errors }) });
+      const app = onError ? base.onError((ctx) => ctx.res.json({ caught: true }, 418)) : base;
+      app.get('/x', {
+        responseSchema: { '200': z.object({ a: z.string() }) },
+        handler: (ctx) => ctx.res.json({ a: 1 }),
+      });
+      return { app, lines: mem.lines };
+    };
+    for (const [onError, status, body] of [
+      [true, 418, '{"caught":true}'],
+      [false, 500, 'custom'],
+    ] as const) {
+      const { app, lines } = make(onError);
+      const r = await (await app.ready()).fetch(req('/x'));
+      expect([r.status, await r.text()]).toEqual([status, body]);
+      const line = errorsOf(lines).find((l) => l.msg.includes('fails its responseSchema'));
+      expect(line?.msg).toContain('GET /x');
+      expect(line?.data).toMatchObject({ route: 'GET /x', status: 200, issues: [{ path: ['a'] }] });
+    }
+  });
 });

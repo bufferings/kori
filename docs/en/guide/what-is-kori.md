@@ -43,6 +43,7 @@ import { createKori } from '@korix/kori';
 const app = createKori();
 
 const authed = app.onRequest((ctx) => {
+  // demo only: verify a real token or session here
   const user = ctx.req.header('x-user');
   if (!user) {
     return ctx.res.unauthorized();

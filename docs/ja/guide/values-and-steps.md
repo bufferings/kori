@@ -1,6 +1,6 @@
 # 値とステップ
 
-Koriのアプリは **値** で組み立てます。`createKori()` がルートとなる値を返します。値に対してステップのメソッド（`onStart`、`onRequest`、`onResponse`、`onError`）や `prefix` を呼ぶと、チェーンがひとつ伸びた **新しい** 値が返り、呼んだ側の値は変わりません。ルートは、登録された値のチェーンを、ステップが書かれた順にそのまま実行します。ルートの `ctx` の型も、同じチェーンから計算されます。
+Koriのアプリは **値** で組み立てます。`createKori()` が返す値を、ルート値（すべての値の元になる値）と呼びます。値に対してステップのメソッド（`onStart`、`onRequest`、`onResponse`、`onError`）や `prefix` を呼ぶと、チェーンがひとつ伸びた **新しい** 値が返り、呼んだ側の値は変わりません。ルートは、登録された値のチェーンを、ステップが書かれた順にそのまま実行します。ルートの `ctx` の型も、同じチェーンから計算されます。
 
 ```ts
 import { createKori } from '@korix/kori';
@@ -63,6 +63,7 @@ import { createKori } from '@korix/kori';
 const app = createKori();
 
 const authed = app.onRequest((ctx) => {
+  // demo only: verify a real token or session here
   const token = ctx.req.header('authorization');
   if (!token) {
     return ctx.res.unauthorized();

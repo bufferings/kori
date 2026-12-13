@@ -60,6 +60,11 @@ Type-checks every TypeScript code block (` ```ts ` and ` ```typescript `) in `do
 - Each block is a module of its own. Blocks named with a title (` ```ts [app.ts] `) on one page are files of one
   project and can import each other (`./app.js`); a name that repeats starts a new project.
 - A block marked ` ```ts no-check ` is skipped. Use it only for code that is partial on purpose.
+- A fence indented inside a list item (by any number of spaces) is found too; its lines are dedented by the fence's
+  indent.
+- ` ```js ` and ` ```javascript ` blocks are not type-checked (only compared between `docs/en` and `docs/ja`). In this
+  repository they are ESLint configs and fragments that would each need a prelude, so keep code that matters in a
+  ` ```ts ` block.
 - Code that a block needs but should not show goes in an HTML comment right before the block:
 
   ```md

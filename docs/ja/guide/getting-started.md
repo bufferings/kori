@@ -75,7 +75,7 @@ $ curl -X POST localhost:3000/users \
 {"error":"Invalid body","in":"body","issues":[{"message":"Too small: expected string to have >=1 characters","path":["name"]},{"message":"Invalid input: expected number, received string","path":["age"]}]}
 ```
 
-JSONでないボディには `415 {"error":"Unsupported Media Type"}` を返します。詳しくは [バリデーション](./validation) を参照してください。
+Content-TypeがJSONでないリクエストには `415 {"error":"Unsupported Media Type"}` を返します。Content-TypeがJSONでもJSONとして壊れているボディは `400 Invalid body`（issueは「Body is not valid JSON」）になります。詳しくは [バリデーション](./validation) を参照してください。
 
 ## ルートをファイルに分ける
 

@@ -8,8 +8,10 @@ import ts from 'typescript';
  *
  * Which blocks:
  * - Every fenced block whose language is `ts` or `typescript`, in `docs/**\/*.md`, `README.md` and
- *   `packages/*\/README.md`. A block whose info string contains `no-check` (```ts no-check) is skipped: use it only
- *   for code that is partial on purpose.
+ *   `packages/*\/README.md`, also when the fence is indented (in a list item). A block whose info string contains
+ *   `no-check` (```ts no-check) is skipped: use it only for code that is partial on purpose.
+ * - `js` / `javascript` blocks are not checked: they are configs and fragments (ESLint) that would each need a
+ *   prelude. Keep code that matters in a `ts` block.
  *
  * How they are checked:
  * - Each block is its own module (file). Blocks named with a VitePress title (```ts [app.ts]) are files of one
@@ -41,7 +43,8 @@ export type DocBlock = {
 export type DocUnit = { name: string; text: string; lines: (number | undefined)[] };
 export type DocProblem = { file: string; line: number; column: number; message: string };
 
-const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})\s*([^\s`[{]*)(.*)$/;
+// Any indent: a fence in a nested list item is indented by 4 or more spaces. Its lines are dedented by that indent.
+const FENCE_OPEN = /^(\s*)(`{3,}|~{3,})\s*([^\s`[{]*)(.*)$/;
 const TS_LANGS = new Set(['ts', 'typescript']);
 const PRELUDE_OPEN = /^ {0,3}<!--\s*docs-check\s+(page-prelude|prelude)\s*$/;
 const TITLE = /\[([^\]]+)\]/;
@@ -81,14 +84,17 @@ export function extractBlocks(markdown: string): DocBlock[] {
       }
       continue;
     }
-    const [, fence = '```', lang = '', info = ''] = open;
+    const [, indent = '', fence = '```', lang = '', info = ''] = open;
     const close = lines.findIndex((l, j) => j > i && closes(l, fence));
     const end = close < 0 ? lines.length : close;
     if (TS_LANGS.has(lang.toLowerCase())) {
       const title = TITLE.exec(info)?.[1];
       blocks.push({
         line: i + 2,
-        code: lines.slice(i + 1, end).join('\n'),
+        code: lines
+          .slice(i + 1, end)
+          .map((l) => (l.startsWith(indent) ? l.slice(indent.length) : l.trimStart()))
+          .join('\n'),
         noCheck: /(^|\s)no-check(\s|$)/.test(info),
         ...(title && { file: title }),
         preludes: [...page, ...(pending ? [pending] : [])],
@@ -203,12 +209,12 @@ export function extractCode(markdown: string): { line: number; text: string }[] 
   const out: { line: number; text: string }[] = [];
   for (let i = 0; i < lines.length; i++) {
     const text = lines[i] ?? '';
-    const open = FENCE_OPEN.exec(text) ?? PRELUDE_OPEN.exec(text);
-    if (!open) {
+    const fence = FENCE_OPEN.exec(text)?.[2];
+    const comment = !fence && PRELUDE_OPEN.test(text);
+    if (!fence && !comment) {
       continue;
     }
-    const comment = text.trimStart().startsWith('<!--');
-    const close = lines.findIndex((l, j) => j > i && (comment ? l.trim() === '-->' : closes(l, open[1] ?? '```')));
+    const close = lines.findIndex((l, j) => j > i && (comment ? l.trim() === '-->' : closes(l, fence ?? '```')));
     const end = close < 0 ? lines.length - 1 : close;
     const indent = /^\s*/.exec(text)?.[0].length ?? 0;
     out.push({

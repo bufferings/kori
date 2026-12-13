@@ -99,6 +99,7 @@ when a route runs none of the given steps and is not listed as public:
 import { createKori, type Ctx, requireOneOf } from '@korix/kori';
 
 function requireUser(ctx: Ctx<object, object>) {
+  // demo only: verify a real token or session here
   if (!ctx.req.header('authorization')) {
     return ctx.res.unauthorized();
   }
@@ -125,5 +126,13 @@ KoriError: Kori: requireOneOf(requireUser) failed:
 - Each `public` entry is `'METHOD /path'`, with the full path as registered. An
   entry that matches no route fails too, so the list does not go stale.
 - It checks every route of the app, not only the routes below it. Like any
-  `onStart`, it must be on a value that some route uses; the root value is the
-  natural place.
+  `onStart`, it must be on a value that some route uses. Put it on the root
+  value (the one `createKori()` returns): every route uses that.
+- With `createKori({ unattached: 'warn' })`, a `requireOneOf` on a value that no
+  route uses is only a warning in the log: the check never runs, and unguarded
+  routes are served. With the default (`'error'`), `ready()` fails instead.
+- Routes added by plugins are checked too. With the OpenAPI and Swagger UI
+  plugins, list their routes in `public`: the document, the Swagger UI page and
+  each of its asset files (see
+  [OpenAPI](./openapi#with-require-one-of)). `ready()`'s error names every
+  route that is missing.

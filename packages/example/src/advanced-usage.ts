@@ -40,6 +40,7 @@ const requestId = defineKoriPlugin('request-id')
 // ---- a guard: declares its 401, so it is typed, checked and documented on every route that runs it
 const requireUser = withResponses(
   function requireUser(ctx) {
+    // demo only: verify a real token or session here
     const userId = ctx.req.header('x-user-id');
     if (!userId) {
       return ctx.res.reply(401, { error: 'Sign in first' });

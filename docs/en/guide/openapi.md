@@ -22,6 +22,7 @@ const User = z
 
 const requireUser = withResponses(
   (ctx) => {
+    // demo only: verify a real token or session here
     const userId = ctx.req.header('x-user-id');
     if (!userId) {
       return ctx.res.reply(401, { error: 'Sign in first' });
@@ -155,6 +156,47 @@ const openApi = stdSchemaOpenApi({
 `/openapi.json` and `API Docs`. Both plugins' paths are relative to where they
 are applied: `app.prefix('/api').applyPlugin(swaggerUi())` serves `/api/docs`
 for `/api/openapi.json`.
+
+## With requireOneOf {#with-require-one-of}
+
+[`requireOneOf`](./http#require-one-of) checks the plugins' routes too, so
+`ready()` fails until they are listed in `public`: the document, the Swagger UI
+page and each of its asset files.
+
+```ts
+import { createKori, type Ctx, requireOneOf } from '@korix/kori';
+import { swaggerUi } from '@korix/openapi-swagger-ui-plugin';
+import { stdSchemaOpenApi } from '@korix/std-schema-openapi-plugin';
+
+function requireUser(ctx: Ctx<object, object>) {
+  // demo only: verify a real token or session here
+  if (!ctx.req.header('authorization')) {
+    return ctx.res.unauthorized();
+  }
+}
+
+const docsRoutes = [
+  'GET /openapi.json',
+  'GET /docs',
+  'GET /docs/swagger-ui.css',
+  'GET /docs/swagger-ui-bundle.js',
+  'GET /docs/swagger-ui-standalone-preset.js',
+];
+
+const app = createKori().onStart(
+  requireOneOf([requireUser], { public: docsRoutes }),
+);
+app.applyPlugin(
+  stdSchemaOpenApi({ info: { title: 'Users API', version: '1.0.0' } }),
+);
+app.applyPlugin(swaggerUi());
+
+app.onRequest(requireUser).get('/me', (ctx) => ctx.res.text('ok'));
+```
+
+With another `path` or a prefix, list the paths as served. `ready()`'s error
+names each route that is missing, and `(await app.ready()).routes()` lists every
+route of an app that starts.
 
 ## Other schema libraries
 

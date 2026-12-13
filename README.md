@@ -26,6 +26,7 @@ const ErrorBody = z.object({ error: z.string() });
 
 const requireUser = withResponses(
   (ctx) => {
+    // demo only: verify a real token or session here
     const user = ctx.req.header('x-user');
     if (!user) {
       return ctx.res.reply(401, { error: 'Sign in first' });

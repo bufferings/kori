@@ -145,11 +145,17 @@ app.get('/users/:id', {
 At runtime, the response is checked too. The `responseValidation` option of
 `createKori` sets how:
 
-| Mode                 | Status not declared / body does not match           | Body sent                     |
-| -------------------- | --------------------------------------------------- | ----------------------------- |
-| `'strict'` (default) | the response becomes a 500, and the error is logged | the schema's output           |
-| `'log'`              | logged at error level; the response is sent as is   | the handler's body, unchanged |
-| `'off'`              | not checked (schemas only type `reply`)             | the handler's body, unchanged |
+| Mode                 | Status not declared / body does not match                | Body sent                     |
+| -------------------- | -------------------------------------------------------- | ----------------------------- |
+| `'strict'` (default) | logged at error level, then answered as an error (below) | the schema's output           |
+| `'log'`              | logged at error level; the response is sent as is        | the handler's body, unchanged |
+| `'off'`              | not checked (schemas only type `reply`)                  | the handler's body, unchanged |
+
+In `'strict'`, a mismatch is always logged at error level first (with the
+route's method and path, the status and the issues). It is then thrown as a
+`KoriError`: an `onError` in scope may answer it, otherwise `errors[500]` or the
+default 500 does. So a catch-all `onError` can change the response, but it
+cannot hide the failure from the log.
 
 In `'strict'`, the body sent is the schema's output, so keys the schema does
 not know are not sent (with Zod's default `z.object`, which strips them). This
