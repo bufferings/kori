@@ -6,14 +6,18 @@ import { TrieRouter } from 'hono/router/trie-router';
 import { HttpError, KoriError, KoriValidationError } from './errors.js';
 import {
   type AnyFunction,
+  type Ctx,
+  type Declares,
   type KoriOptions,
   type KoriResponseHelpers,
   type KoriServer,
   type Logger,
   type LoggerFactory,
   type MaybePromise,
+  type Over,
   type RouteInfo,
   type StandardSchema,
+  type Statuses,
 } from './types.js';
 import { type Node, type Op, type RouteRec, type Root, type StepOp } from './value.js';
 
@@ -66,10 +70,24 @@ const describeError = (e: unknown) => (e instanceof Error ? (e.stack ?? e.messag
 // Statuses declared by a step, for OpenAPI: withResponses(requireUser, { '401': ErrorBody })
 const RESPONSES = Symbol('kori.responses');
 type Declared = { [RESPONSES]?: Record<string, StandardSchema> };
-/** Declares the statuses a step can answer with (listed on every route that runs it). Returns the same function. */
-export function withResponses<F extends AnyFunction>(fn: F, responses: Record<string, StandardSchema>): F {
-  (fn as Declared)[RESPONSES] = { ...(fn as Declared)[RESPONSES], ...responses };
-  return fn;
+/**
+ * Declares the statuses a step can answer with: on every route that runs it they are typed (`ctx.res.reply`,
+ * `ctx.can.fail`) and their bodies checked like its responseSchema (which wins on a clash). Only a route with its own
+ * responseSchema rejects a status nobody declares, so on such a route a Response of a status no step or schema
+ * declares is a response-validation error: declare it here. A thrown HttpError is not checked.
+ * Returns a NEW function (same name); `fn` itself is unchanged and declares nothing where it is used unwrapped.
+ */
+// eslint-disable-next-line typescript/no-empty-object-type -- `{}`: nothing known (a step written on its own)
+export function withResponses<D extends Statuses, E = {}, R = {}, P = {}, S = {}, T = unknown>(
+  fn: (ctx: Ctx<E, R, P, Over<S, D>>) => T,
+  responses: D,
+): ((ctx: Ctx<E, R, P, S>) => T) & Declares<D>;
+export function withResponses<F extends AnyFunction, D extends Statuses>(fn: F, responses: D): F & Declares<D>;
+export function withResponses(fn: AnyFunction, responses: Statuses): AnyFunction {
+  const step = (...args: never[]) => fn(...args);
+  Object.defineProperty(step, 'name', { value: fn.name });
+  (step as Declared)[RESPONSES] = { ...(fn as Declared)[RESPONSES], ...responses };
+  return step;
 }
 
 const stepError = (op: StepOp, what: string) => new KoriError(`Kori: ${op.label} at ${op.where}${what}`);
@@ -85,7 +103,15 @@ const lineage = (n: Node): { node: Node; op: StepOp }[] => {
   return out;
 };
 
-type Compiled = { rec: RouteRec; chain: { op: StepOp; env: object }[]; env: object };
+/** declared: statuses whose bodies are checked (none: nothing checked); any: no own responseSchema, so an
+ * undeclared status passes unchecked (a guard step must not break a route that documents nothing). */
+type Compiled = {
+  rec: RouteRec;
+  chain: { op: StepOp; env: object }[];
+  env: object;
+  declared?: Statuses;
+  any?: boolean;
+};
 type Runtime = { router: SmartRouter<Compiled>; log: LoggerFactory; options: KoriOptions; notFound?: Compiled };
 
 /** Runs `fns` newest first; continues past errors (logged as `what`) and returns them. */
@@ -168,15 +194,18 @@ export async function startApp(root: Root): Promise<KoriServer> {
     throw errs.length ? new AggregateError([e, ...errs], 'Kori: start failed, and some close callbacks failed too') : e;
   }
 
-  const compile = (rec: RouteRec): Compiled => {
+  const compile = (rec: RouteRec, info?: RouteInfo): Compiled => {
     const chain = lineage(rec.node).filter((l) => l.op.k !== 'onStart');
-    return { rec, chain: chain.map((l) => ({ op: l.op, env: envAt(l.node) })), env: envAt(rec.node) };
+    // the route's own statuses win over its steps' (later steps over earlier: see stepResponses)
+    const declared = { ...info?.stepResponses, ...info?.responseSchema };
+    return {
+      ...{ rec, chain: chain.map((l) => ({ op: l.op, env: envAt(l.node) })), env: envAt(rec.node) },
+      ...(!off && Object.keys(declared).length && { declared, any: !info?.responseSchema }),
+    };
   };
   // Hono's SmartRouter (RegExpRouter, falls back to TrieRouter). Registration order wins.
   const router = new SmartRouter<Compiled>({ routers: [new RegExpRouter(), new TrieRouter()] });
-  for (const rec of root.routes) {
-    router.add(rec.method, rec.path, compile(rec));
-  }
+  root.routes.forEach((rec, i) => router.add(rec.method, rec.path, compile(rec, routes[i])));
   const notFound = root.fallback && compile(root.fallback);
   const rt: Runtime = { router, log: options.logger ?? consoleLogger, options, ...(notFound && { notFound }) };
 
@@ -284,11 +313,15 @@ async function handle(raw: Request, rt: Runtime): Promise<{ response: Response; 
     bodyJson,
     bodyText,
   };
-  const { requestSchema: schema, responseSchema, handler } = route.rec.spec;
+  const { requestSchema: schema, handler } = route.rec.spec;
 
   const defers: ((r: Response) => MaybePromise<void>)[] = [];
   const defer = (fn: (r: Response) => MaybePromise<void>) => void defers.push(fn);
-  const ctxAt = (env: object) => ({ env, req, res, log: getLog, defer, withReq });
+  const ctxAt = (env: object) => ({ env, req, res, can: CAN, log: getLog, defer, withReq });
+  // A step's or the handler's Response is checked against the route's declared statuses (if it has any).
+  const where = () => `${route.rec.method} ${route.rec.path}`;
+  const checked = (r: Response) =>
+    route.declared ? checkResponse(r, route.declared, { where: where(), isHead, rt, log: getLog, any: route.any }) : r;
 
   // After every step: validate (params, query, body), then the handler.
   const endpoint = async (): Promise<Response> => {
@@ -304,13 +337,11 @@ async function handle(raw: Request, rt: Runtime): Promise<{ response: Response; 
       const json = await bodyJson();
       req.validatedBody = await validate(rt, schema.body, json, 'body');
     }
-    const out = await handler(ctxAt(route.env));
-    const where = `${route.rec.method} ${route.rec.path}`;
+    const out = await failed(handler, ctxAt(route.env));
     if (!(out instanceof Response)) {
-      throw new KoriError(`Kori: handler for ${where} did not return a Response`);
+      throw new KoriError(`Kori: handler for ${where()} did not return a Response`);
     }
-    const off = rt.options.responseValidation === 'off';
-    return responseSchema && !off ? checkResponse(out, responseSchema, { where, isHead, rt, log: getLog }) : out;
+    return checked(out);
   };
 
   // The chain, in written order. An error is turned into a Response where it is thrown, by the onErrors written
@@ -349,9 +380,9 @@ async function handle(raw: Request, rt: Runtime): Promise<{ response: Response; 
         }
         throw stepError(op, ' returned neither a Response nor nothing');
       }
-      const out = await op.fn(ctxAt(env)); // each step sees the env as of its position
+      const out = await failed(op.fn, ctxAt(env)); // each step sees the env as of its position
       if (out instanceof Response) {
-        return out; // reject: later steps and the handler do not run
+        return await checked(out); // reject: later steps and the handler do not run
       }
       if (!isAdd(out, 'req') && out !== undefined) {
         throw stepError(op, ' returned neither ctx.withReq(...), a Response nor nothing');
@@ -383,11 +414,38 @@ async function handle(raw: Request, rt: Runtime): Promise<{ response: Response; 
 const headless = (isHead: boolean, r: Response) =>
   isHead ? new Response(null, { status: r.status, statusText: r.statusText, headers: r.headers }) : r;
 
+// ctx.can.fail(status, body?) throws a CanFail; the step or handler that threw it answers its response.
+class CanFail extends Error {
+  constructor(readonly response: Response) {
+    super(`can.fail(${response.status})`);
+  }
+}
+const CAN = {
+  fail: (status: number, body?: unknown) => {
+    throw new CanFail(body === undefined ? new Response(null, { status }) : res.reply(status, body));
+  },
+};
+const caught = (e: unknown) => {
+  if (e instanceof CanFail) {
+    return e.response;
+  }
+  throw e;
+};
+/** Calls a step or handler; a can.fail() it threw (or rejected with) becomes its answer. */
+const failed = (fn: StepOp['fn'], ctx: object): unknown => {
+  try {
+    const out = fn(ctx);
+    return out instanceof Promise ? out.catch(caught) : out;
+  } catch (e) {
+    return caught(e);
+  }
+};
+
 // Runtime response check. reply() remembers its body so it need not be re-parsed.
 const REPLIED = new WeakMap<Response, unknown>();
-type Check = { where: string; isHead: boolean; rt: Runtime; log: () => Logger };
-// Status always; the body only when it is JSON. No body is checked as `undefined` (fails a schema that needs one),
-// except on statuses that never carry one and for HEAD. 'strict': a mismatch throws (500), a valid body is sent as the
+type Check = { where: string; isHead: boolean; rt: Runtime; log: () => Logger; any?: boolean | undefined };
+// Status (c.any: an undeclared status passes unchecked); the body only when it is JSON. No body is checked as
+// `undefined` (fails a schema that needs one), except on statuses that never carry one and for HEAD. 'strict': a mismatch throws (500), a valid body is sent as the
 // schema output. 'log': a mismatch is logged, and the handler's response is always sent unchanged.
 async function checkResponse(out: Response, rs: Record<string, StandardSchema>, c: Check): Promise<Response> {
   const strict = c.rt.options.responseValidation !== 'log';
@@ -401,7 +459,7 @@ async function checkResponse(out: Response, rs: Record<string, StandardSchema>, 
   };
   const schema = rs[String(out.status)];
   if (!schema) {
-    return fail(` answered ${out.status}, which its responseSchema does not declare`);
+    return c.any ? out : fail(` answered ${out.status}, which neither its responseSchema nor its steps declare`);
   }
   const bodiless = out.body === null;
   if (bodiless ? c.isHead || [204, 205, 304].includes(out.status) : !isJson(out.headers.get('content-type'))) {
