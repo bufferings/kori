@@ -50,6 +50,7 @@ export type StandardSchema<I = unknown, O = I> = {
   };
 };
 export type SchemaOut<S> = S extends StandardSchema<unknown, infer O> ? O : never;
+export type SchemaIn<S> = S extends StandardSchema<infer I, unknown> ? I : never;
 
 // ---- validator: core only types schemas; a validator package runs them (@korix/std-schema-adapter)
 export type KoriValidationResult = { ok: true; value: unknown } | { ok: false; issues: readonly KoriValidationIssue[] };
@@ -101,20 +102,72 @@ export type KoriResponseHelpers = {
   internalError(message?: string): Response;
 };
 
-/** Request context. Covariant in Env and Req: a step typed for less fits a scope with more. */
-export type Ctx<Env, Req, Params = {}> = {
+// ---- declared statuses: a map status -> schema (route responseSchema, withResponses steps)
+export type Statuses = Record<string, StandardSchema>;
+declare const DECLARES: unique symbol;
+declare const CAN: unique symbol;
+/** Phantom type of a step wrapped by withResponses(step, responses). */
+export type Declares<D> = { readonly [DECLARES]?: D };
+/** `I` over `O`: the inner declaration wins on a clash. One flat map, so repeated redeclaration does not nest. */
+export type Over<O, I> = [keyof I] extends [never]
+  ? O
+  : { [K in keyof O | keyof I]: K extends keyof I ? I[K] : K extends keyof O ? O[K] : never };
+export type StatusOf<M> = Num<keyof M>;
+type Num<K> = K extends `${infer N extends number}` ? N : never;
+// The body arguments per declared status; the body may be left out only when the schema's input accepts undefined.
+// reply: a union of argument tuples, so a status picks its body type.
+type Body<S> = undefined extends SchemaIn<S> ? [body?: SchemaIn<S>] : [body: SchemaIn<S>];
+type Bodies<M> = { [K in keyof M as Num<K>]: Body<M[K]> };
+type Rest<T> = T extends unknown[] ? T : never;
+type ReplyArgs<M> = {
+  [K in keyof M]: undefined extends SchemaIn<M[K]>
+    ? [status: Num<K>, body?: SchemaIn<M[K]>, headers?: HeadersInit]
+    : [status: Num<K>, body: SchemaIn<M[K]>, headers?: HeadersInit];
+}[keyof M];
+/**
+ * Ends the request with a declared status: `fail(status, body?)` throws; the framework answers JSON `body` (no body:
+ * an empty response) with that status, checked like any response. S: the declared statuses; M: their schemas.
+ * The body may be left out only when that status's schema accepts undefined.
+ * A helper taking `KoriCan<409>` accepts any `ctx.can` that declares 409 (its body is checked at runtime only).
+ *
+ * `fail` throws an Error subclass: a `try/catch` around it in your own code catches it (rethrow what you do not
+ * handle). It is answered only from a step or handler; thrown from onError, onResponse or a defer it is an ordinary
+ * error. A step annotated `Ctx<...>` sees only the statuses its annotation names.
+ */
+export type KoriCan<S extends number, M = never> = {
+  /** phantom: which cans fit where. Statuses contravariant, schemas covariant (none: a helper typed by status only). */
+  readonly [CAN]?: (status: S) => [M] extends [never] ? unknown : M;
+  // Generic in the status (not a union of argument tuples), so a can whose status needs a body still fits a helper
+  // typed by status only.
+  // K is inferred from the argument (not constrained to S), so an undeclared status fails AT the status argument with a
+  // message naming the declared statuses, and the body is only required for a declared status whose schema needs it.
+  fail<const K extends number>(
+    status: K extends S ? K : { readonly 'status is not declared; declared': S },
+    // eslint-disable-next-line typescript/no-explicit-any -- a helper typed by status only takes any body
+    ...body: [M] extends [never] ? [body?: any] : K extends S ? Rest<Bodies<M>[K & keyof Bodies<M>]> : [body?: unknown]
+  ): never;
+};
+/** Typed reply: status must be a declared key, body must match that status's schema input. */
+export type TypedRes<M> = { reply(...args: ReplyArgs<M>): Response };
+
+/**
+ * Request context. Covariant in Env and Req: a step typed for less fits a scope with more.
+ * S: the statuses declared at this point (by withResponses steps, and for a handler its responseSchema).
+ */
+export type Ctx<Env, Req, Params = {}, S = {}> = {
   readonly env: Env;
   readonly req: KoriRequest<Params> & Req;
-  readonly res: KoriResponseHelpers;
+  readonly res: KoriResponseHelpers & TypedRes<S>;
+  readonly can: KoriCan<StatusOf<S>, S>;
   log(): Logger;
   /** Runs after the response is final (also after a reject or an error), last registered first. */
   defer(fn: (response: Response) => MaybePromise<void>): void;
   withReq<X extends object>(value: X): AddReq<X>;
 };
 /** onError's ctx: what had run BEFORE the onError (it only handles what comes after it). */
-export type ErrorCtx<Env, Req, Params = {}> = Omit<Ctx<Env, Req, Params>, 'withReq'>;
+export type ErrorCtx<Env, Req, Params = {}> = Omit<Ctx<Env, Req, Params>, 'withReq' | 'can'>;
 /** onResponse's ctx: same as onError's. */
-export type ResponseCtx<Env, Req, Params = {}> = Omit<Ctx<Env, Req, Params>, 'withReq'>;
+export type ResponseCtx<Env, Req, Params = {}> = Omit<Ctx<Env, Req, Params>, 'withReq' | 'can'>;
 
 export type StartCtx<Env> = {
   readonly env: Env;
@@ -143,99 +196,102 @@ export type RouteInfo = {
   readonly stepResponses: Readonly<Record<string, StandardSchema>>;
 };
 
-export type Handler<E, R, Pp> = (ctx: Ctx<E, R, Pp>) => MaybePromise<Response>;
+export type Handler<E, R, Pp, S = {}> = (ctx: Ctx<E, R, Pp, S>) => MaybePromise<Response>;
 type Validated<B, Q, Ps> = ([B] extends [never] ? {} : { validatedBody(): SchemaOut<B> }) &
   ([Q] extends [never] ? {} : { validatedQuery(): SchemaOut<Q> }) &
   ([Ps] extends [never] ? {} : { validatedParams(): SchemaOut<Ps> });
-type StatusOf<RS> = keyof RS extends infer K ? (K extends `${infer N extends number}` ? N : never) : never;
-/** Typed reply: status must be a declared key, body must match that status's schema output. */
-type TypedRes<RS> = {
-  reply<N extends StatusOf<RS>>(status: N, body: SchemaOut<RS[`${N}` & keyof RS]>, headers?: HeadersInit): Response;
-};
-export type RouteDef<E, R, Pp, B, Q, Ps, RS extends Record<string, StandardSchema> = {}> = {
+export type RouteDef<E, R, Pp, B, Q, Ps, RS extends Statuses = {}, S = {}> = {
   /** Validated after every step, before the handler: params, query, body (JSON). Failure throws KoriValidationError. */
   requestSchema?: { body?: B; query?: Q; params?: Ps };
-  /** Per status. Types `ctx.res.reply(status, body)`; checked at runtime unless responseValidation is 'off'. */
+  /**
+   * Per status; adds to (and overrides) the statuses its steps declare. Types `ctx.res.reply` and `ctx.can.fail`;
+   * checked at runtime unless responseValidation is 'off'. With it, a status declared by neither it nor a step is an
+   * error, also for a Response a step returns (declare that with withResponses); without it, only bodies of
+   * step-declared statuses are checked. A thrown HttpError is never checked.
+   */
   responseSchema?: RS;
-  handler: (
-    ctx: Omit<Ctx<E, R & Validated<B, Q, Ps>, Pp>, 'res'> & { readonly res: KoriResponseHelpers & TypedRes<RS> },
-  ) => MaybePromise<Response>;
+  handler: (ctx: Ctx<E, R & Validated<B, Q, Ps>, Pp, Over<S, RS>>) => MaybePromise<Response>;
 };
 type ErrorFn<E, R, Pp> = (ctx: ErrorCtx<E, R, Pp>, error: unknown) => MaybePromise<Response | void>;
 type ResponseFn<E, R, Pp> = (ctx: ResponseCtx<E, R, Pp>, response: Response) => MaybePromise<Response | void>;
 type SS = StandardSchema;
-type Statuses = Record<string, StandardSchema>;
-type RouteMethodOf<E, R, P extends string, Ret> = {
-  <Path extends string>(path: Path, handler: Handler<E, R, PathParams<`${P}${Path}`>>): Ret;
+type RouteMethodOf<E, R, P extends string, S, Ret> = {
+  <Path extends string>(path: Path, handler: Handler<E, R, PathParams<`${P}${Path}`>, S>): Ret;
   <Path extends string, B extends SS = never, Q extends SS = never, Ps extends SS = never, RS extends Statuses = {}>(
     path: Path,
-    def: RouteDef<E, R, PathParams<`${P}${Path}`>, B, Q, Ps, RS>,
+    def: RouteDef<E, R, PathParams<`${P}${Path}`>, B, Q, Ps, RS, S>,
   ): Ret;
 };
 
 // ---- plugin = a detached chain
-export type KoriPlugin<NE, NR, AE, AR> = {
-  /** phantom: what it needs (ne/nr) and what its own steps add (ae/ar) */
-  readonly [TYPES]?: { ne: NE; nr: NR; ae: AE; ar: AR };
+export type KoriPlugin<NE, NR, AE, AR, AS = {}> = {
+  /** phantom: what it needs (ne/nr) and what its own steps add (ae/ar) and declare (as) */
+  readonly [TYPES]?: { ne: NE; nr: NR; ae: AE; ar: AR; as: AS };
   readonly name: string;
   onStart<T extends StartRet>(
     fn: (ctx: StartCtx<NE & AE>) => T & StartCheck<T, NE & AE>,
     ...noAny: NoAny<T>
-  ): KoriPlugin<NE, NR, AE & EnvOut<T>, AR>;
-  onRequest<T extends StepRet>(
-    fn: (ctx: Ctx<NE & AE, NR & AR>) => T & StepCheck<T, NR & AR>,
+  ): KoriPlugin<NE, NR, AE & EnvOut<T>, AR, AS>;
+  onRequest<T extends StepRet, D = {}>(
+    fn: ((ctx: Ctx<NE & AE, NR & AR, {}, AS>) => T & StepCheck<T, NR & AR>) & Declares<D>,
     ...noAny: NoAny<T>
-  ): KoriPlugin<NE, NR, AE, AR & ReqOut<T>>;
-  onResponse(fn: ResponseFn<NE & AE, NR & AR, {}>): KoriPlugin<NE, NR, AE, AR>;
-  onError(fn: ErrorFn<NE & AE, NR & AR, {}>): KoriPlugin<NE, NR, AE, AR>;
+  ): KoriPlugin<NE, NR, AE, AR & ReqOut<T>, Over<AS, D>>;
+  onResponse(fn: ResponseFn<NE & AE, NR & AR, {}>): KoriPlugin<NE, NR, AE, AR, AS>;
+  onError(fn: ErrorFn<NE & AE, NR & AR, {}>): KoriPlugin<NE, NR, AE, AR, AS>;
   applyPlugin<P extends AnyPlugin>(
     plugin: P & UseCheck<P, NE & AE, NR & AR>,
-  ): KoriPlugin<NE, NR, AE & PEnv<P>, AR & PReq<P>>;
+  ): KoriPlugin<NE, NR, AE & PEnv<P>, AR & PReq<P>, Over<AS, PStat<P>>>;
   // Plugin routes: paths are relative to where the plugin is applied (prefix params are not visible here).
   // eslint-disable-next-line typescript/consistent-indexed-object-style -- Record<> here would be a circular alias
-} & { [M in Method]: RouteMethodOf<NE & AE, NR & AR, '', KoriPlugin<NE, NR, AE, AR>> };
+} & { [M in Method]: RouteMethodOf<NE & AE, NR & AR, '', AS, KoriPlugin<NE, NR, AE, AR, AS>> };
 type Need<N, K extends string> = N extends Record<K, infer X> ? X : {};
 export type FreshPlugin = KoriPlugin<{}, {}, {}, {}> & {
   /** Declare what the plugin needs from the chain it is applied to. Checked at applyPlugin. */
   needs<N extends { env?: object; req?: object }>(): KoriPlugin<Need<N, 'env'>, Need<N, 'req'>, {}, {}>;
 };
 // eslint-disable-next-line typescript/no-explicit-any -- matches every plugin regardless of variance
-export type AnyPlugin = KoriPlugin<any, any, any, any>;
+export type AnyPlugin = KoriPlugin<any, any, any, any, any>;
 export type PTypes<P> = P extends { readonly [TYPES]?: infer T } ? NonNullable<T> : never;
 type PEnv<P> = PTypes<P> extends { ae: infer X } ? X : never;
 type PReq<P> = PTypes<P> extends { ar: infer X } ? X : never;
+type PStat<P> = PTypes<P> extends { as: infer X } ? X : {};
 
 // ---- the app value
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 
 /** A scope is a value. Every method returns a NEW value, except route methods, which return this one. */
-export type Kori<E, R, P extends string = ''> = {
-  readonly [TYPES]?: { env: E; req: R; prefix: P };
+export type Kori<E, R, P extends string = '', S = {}> = {
+  readonly [TYPES]?: { env: E; req: R; prefix: P; statuses: S };
   /** Runs once at ready(), only if some route uses the returned value. Env added here is visible to steps AFTER it. */
   onStart<T extends StartRet>(
     fn: (ctx: StartCtx<E>) => T & StartCheck<T, E>,
     ...noAny: NoAny<T>
-  ): Kori<E & EnvOut<T>, R, P>;
-  /** Adds a step for routes registered on the returned value. `this` is unchanged. */
-  onRequest<T extends StepRet>(
-    fn: (ctx: Ctx<E, R, PathParams<P>>) => T & StepCheck<T, R>,
+  ): Kori<E & EnvOut<T>, R, P, S>;
+  /**
+   * Adds a step for routes registered on the returned value. `this` is unchanged. A step wrapped by
+   * withResponses() adds its statuses to the routes below it (typed, bodies checked like their responseSchema).
+   */
+  onRequest<T extends StepRet, D = {}>(
+    fn: ((ctx: Ctx<E, R, PathParams<P>, S>) => T & StepCheck<T, R>) & Declares<D>,
     ...noAny: NoAny<T>
-  ): Kori<E, R & ReqOut<T>, P>;
+  ): Kori<E, R & ReqOut<T>, P, Over<S, D>>;
   /** Sees (and may replace) every response produced by what is written AFTER it. Innermost first. */
-  onResponse(fn: ResponseFn<E, R, PathParams<P>>): Kori<E, R, P>;
+  onResponse(fn: ResponseFn<E, R, PathParams<P>>): Kori<E, R, P, S>;
   /** Handles errors thrown by what is written AFTER it. Innermost first. Return nothing to pass outward. */
-  onError(fn: ErrorFn<E, R, PathParams<P>>): Kori<E, R, P>;
-  prefix<S extends string>(path: S): Kori<E, R, `${P}${S}`>;
-  applyPlugin<Pl extends AnyPlugin>(plugin: Pl & UseCheck<Pl, E, R>): Kori<E & PEnv<Pl>, R & PReq<Pl>, P>;
+  onError(fn: ErrorFn<E, R, PathParams<P>>): Kori<E, R, P, S>;
+  prefix<X extends string>(path: X): Kori<E, R, `${P}${X}`, S>;
+  applyPlugin<Pl extends AnyPlugin>(
+    plugin: Pl & UseCheck<Pl, E, R>,
+  ): Kori<E & PEnv<Pl>, R & PReq<Pl>, P, Over<S, PStat<Pl>>>;
   /** The answer for requests no route matches, run through THIS value's chain. Once per app. */
-  notFound(handler: Handler<E, R, {}>): Kori<E, R, P>;
+  notFound(handler: Handler<E, R, {}>): Kori<E, R, P, S>;
   /**
    * Seals the whole app (whichever value it is called on), checks unattached steps, runs onStart steps.
    * The only way to get fetch. Calling it again returns the same promise.
    */
   ready(): Promise<KoriServer>;
   // eslint-disable-next-line typescript/consistent-indexed-object-style -- Record<> here would be a circular alias
-} & { [M in Method]: RouteMethodOf<E, R, P, Kori<E, R, P>> };
+} & { [M in Method]: RouteMethodOf<E, R, P, S, Kori<E, R, P, S>> };
 
 export type KoriServer = {
   /** Web-standard handler. After close() has begun, answers 503. */
