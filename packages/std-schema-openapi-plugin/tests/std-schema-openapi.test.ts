@@ -63,8 +63,9 @@ describe('stdSchemaOpenApi', () => {
       error: () => {},
       child: () => logger,
     };
-    const app = createKori({ validator: stdSchemaValidator(), logger: () => logger });
-    app.applyPlugin(stdSchemaOpenApi({ info, path: '/spec.json' }));
+    const app = createKori({ validator: stdSchemaValidator(), logger: () => logger }).applyPlugin(
+      stdSchemaOpenApi({ info, path: '/spec.json' }),
+    );
     app.post('/z', {
       requestSchema: { body: z.object({ name: z.string() }) },
       responseSchema: { '201': type({ id: 'string' }) },

@@ -4,6 +4,7 @@
   "references": [
     { "path": "./packages/cors" },
     { "path": "./packages/eslint-config" },
+    { "path": "./packages/eslint-plugin" },
     { "path": "./packages/example" },
     { "path": "./packages/kori" },
     { "path": "./packages/logger" },

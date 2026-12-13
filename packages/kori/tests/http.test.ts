@@ -79,8 +79,7 @@ describe('options routes', () => {
   test('plugins register options routes too', async () => {
     const plugin = defineKoriPlugin('p').options('/p', (ctx) => ctx.res.empty());
     const app = createKori({ logger: quiet() });
-    app.prefix('/v1').applyPlugin(plugin);
-    const server = await app.ready();
+    const server = await app.prefix('/v1').applyPlugin(plugin).ready();
     expect(server.routes()[0]?.method).toBe('OPTIONS');
     expect(server.routes()[0]?.path).toBe('/v1/p');
     expect((await server.fetch(req('/v1/p', { method: 'OPTIONS' }))).status).toBe(204);
@@ -369,6 +368,7 @@ describe('requireOneOf', () => {
       const db: number = ctx.env.db;
       return ctx.res.text(String(db));
     });
+    // oxlint-disable-next-line korix/no-discarded-value -- only checks that the plugin type-checks here
     app.applyPlugin(plugin);
     expect(typeof requireOneOf([auth])).toBe('function');
   });

@@ -1,5 +1,6 @@
 // Compile-time checks. Each `@ts-expect-error` line must fail to type-check (`pnpm typecheck` fails if it does not).
-// The functions are never called: only their types matter.
+// The functions are never called: only their types matter, so most values are dropped on purpose.
+/* oxlint-disable korix/no-discarded-value */
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 

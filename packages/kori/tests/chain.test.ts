@@ -231,8 +231,7 @@ describe('plugins', () => {
       .onStart((ctx) => ctx.withEnv({ started: 'yes' }))
       .get('/health', (ctx) => ctx.res.json({ ok: ctx.env.started }));
     const app = createKori({ validator: testValidator, logger: quiet() });
-    app.prefix('/api').applyPlugin(health);
-    const server = await app.ready();
+    const server = await app.prefix('/api').applyPlugin(health).ready();
     expect(await (await server.fetch(req('/api/health'))).json()).toEqual({ ok: 'yes' });
     expect(server.routes()[0]?.steps[0]).toMatch(/^health\.onStart\(/);
   });
