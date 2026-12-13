@@ -53,8 +53,8 @@ jobs:
         if: matrix.node-version == '22'
         run: pnpm docs:build
 
-  # Guards for the rewrite. Compares this checkout with a pinned baseline:
-  # main before the rewrite. Line caps are reported only until size-limits.json sets "enforce": true.
+  # Guards. Compares this checkout with a pinned baseline:
+  # an older main. Line caps are reported only until size-limits.json sets "enforce": true.
   guards:
     runs-on: ubuntu-latest
     timeout-minutes: 20

@@ -1,14 +1,14 @@
 {
   "name": "@korix/openapi-plugin",
   "version": "0.4.0",
-  "private": true,
-  "description": "OpenAPI plugin for Kori framework (private during the rewrite; see REWRITE.md)",
+  "description": "OpenAPI plugin for Kori framework",
   "type": "module",
   "author": "mitz (@bufferings)",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/bufferings/kori"
+    "url": "https://github.com/bufferings/kori",
+    "directory": "packages/openapi-plugin"
   },
   "homepage": "https://github.com/bufferings/kori",
   "bugs": "https://github.com/bufferings/kori/issues",
@@ -70,5 +70,10 @@
     "typescript": "catalog:",
     "vitest": "catalog:",
     "zod": "4.6.7"
-  }
+  },
+  "keywords": [
+    "kori",
+    "typescript",
+    "openapi-plugin"
+  ]
 }

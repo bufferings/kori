@@ -1,4 +1,4 @@
-// PR 4: statuses declared by withResponses steps are enforced like the route's responseSchema, and ctx.can.fail.
+// statuses declared by withResponses steps are enforced like the route's responseSchema, and ctx.can.fail.
 // Amendment 1: the status check only on routes with their own responseSchema; bodies of declared statuses everywhere.
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
