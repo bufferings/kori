@@ -62,16 +62,21 @@ export type KoriErrorBodyFormatter = (info: KoriErrorBodyInfo) => unknown;
  *
  * @packageInternal
  */
-export type KoriErrorBodyBuilder = (info: KoriErrorBodyInfo) => unknown;
+export type KoriErrorBodyBuilder = (info: KoriErrorBodyInfo, callerFields?: Record<string, unknown>) => unknown;
 
 /**
  * Builds the default error body `{ error: { type, message, ...extra } }`.
  *
  * @packageInternal
+ *
+ * @param info - Error body information
+ * @param callerFields - Extra fields exactly as the caller passed them. When
+ *   given, they are used as `extra`, so a caller field named `status` is kept
+ *   in the default body even though `info.status` is the status actually sent.
  */
-export function buildDefaultErrorBody(info: KoriErrorBodyInfo): unknown {
+export function buildDefaultErrorBody(info: KoriErrorBodyInfo, callerFields?: Record<string, unknown>): unknown {
   const { status: _status, type, message, ...extra } = info;
-  return { error: { type, message, ...extra } };
+  return { error: { type, message, ...(callerFields ?? extra) } };
 }
 
 function isThenable(value: unknown): value is PromiseLike<unknown> {
@@ -102,10 +107,13 @@ export function createKoriErrorBodyBuilder(options: {
     return buildDefaultErrorBody;
   }
 
-  return (info) => {
+  return (info, callerFields) => {
     let body: unknown;
+    let thenable: boolean;
     try {
       body = formatter(info);
+      // Inspecting `then` can itself throw (a getter), so it is guarded too.
+      thenable = isThenable(body);
     } catch (err) {
       logger?.error('errorBody formatter threw; sending the default error body', {
         type: 'error-body',
@@ -113,7 +121,7 @@ export function createKoriErrorBodyBuilder(options: {
         errorType: info.type,
         err: logger.serializeError(err),
       });
-      return buildDefaultErrorBody(info);
+      return buildDefaultErrorBody(info, callerFields);
     }
 
     if (body === undefined) {
@@ -122,13 +130,13 @@ export function createKoriErrorBodyBuilder(options: {
         status: info.status,
         errorType: info.type,
       });
-      return buildDefaultErrorBody(info);
+      return buildDefaultErrorBody(info, callerFields);
     }
 
-    if (isThenable(body)) {
+    if (thenable) {
       // Avoid an unhandled rejection from an async formatter.
       try {
-        body.then(undefined, () => undefined);
+        (body as PromiseLike<unknown>).then(undefined, () => undefined);
       } catch {
         // ignore: a broken thenable must not break the error response
       }
@@ -137,7 +145,7 @@ export function createKoriErrorBodyBuilder(options: {
         status: info.status,
         errorType: info.type,
       });
-      return buildDefaultErrorBody(info);
+      return buildDefaultErrorBody(info, callerFields);
     }
 
     return body;

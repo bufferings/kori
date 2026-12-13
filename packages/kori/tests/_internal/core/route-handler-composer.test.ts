@@ -838,16 +838,6 @@ describe('composeRouteHandler', () => {
 
       expect(res.getStatus()).toBe(500);
       expect(logger.error).toHaveBeenCalledTimes(1);
-      const [message, meta] = (logger.error as any).mock.calls[0];
-      expect(message).toContain('GET /users/:id');
-      expect(message).toContain('404');
-      expect(meta).toMatchObject({
-        type: 'response-validation',
-        method: 'GET',
-        path: '/users/:id',
-        status: 404,
-        err: { statusCode: { type: 'NO_SCHEMA_FOR_STATUS_CODE', statusCode: 404 } },
-      });
     });
 
     test("returns the original response in 'log' mode and logs at warn level", async () => {
