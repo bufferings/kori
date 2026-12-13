@@ -5,11 +5,29 @@
   },
   "include": ["src/**/*", "tests/**/*"],
   "references": [
-    { "path": "../kori" },
-    { "path": "../nodejs-server" },
-    { "path": "../openapi-plugin" },
-    { "path": "../openapi-swagger-ui-plugin" },
-    { "path": "../std-schema-adapter" },
-    { "path": "../std-schema-openapi-plugin" }
+    {
+      "path": "../cors"
+    },
+    {
+      "path": "../kori"
+    },
+    {
+      "path": "../logger"
+    },
+    {
+      "path": "../nodejs-server"
+    },
+    {
+      "path": "../openapi-plugin"
+    },
+    {
+      "path": "../openapi-swagger-ui-plugin"
+    },
+    {
+      "path": "../std-schema-adapter"
+    },
+    {
+      "path": "../std-schema-openapi-plugin"
+    }
   ]
 }

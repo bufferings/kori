@@ -1,214 +1,135 @@
 # Routing
 
-Learn how to define routes and handle different URL patterns in your Kori application. Kori wraps [Hono's SmartRouter](https://hono.dev/docs/concepts/routers#smartrouter), so routing behavior is essentially the same as Hono's.
+## Methods
 
-## Basic Routing
+A value has one method per HTTP method: `get`, `post`, `put`, `patch`,
+`delete` and `options`. Each takes a path and either a handler or a route
+definition (with schemas, see [Validation](./validation)).
 
-Kori provides intuitive methods for common HTTP verbs:
+```ts
+import { createKori } from '@korix/kori';
 
-```typescript
 const app = createKori();
 
-// GET route
-app.get('/users', (ctx) => {
-  const users = [
-    { id: 1, name: 'Alice' },
-    { id: 2, name: 'Bob' },
-  ];
-  return ctx.res.json({ users });
-});
-
-// POST route
-app.post('/users', async (ctx) => {
-  const body = await ctx.req.bodyJson();
-  const newUser = createUser(body);
-  return ctx.res.json({ user: newUser });
-});
-
-// PUT route
-app.put('/users/:id', async (ctx) => {
-  const id = ctx.req.param('id');
-  const body = await ctx.req.bodyJson();
-  const user = await updateUser(id, body);
-  return ctx.res.json({ user });
-});
-
-// DELETE route
-app.delete('/users/:id', async (ctx) => {
-  const id = ctx.req.param('id');
-  await deleteUser(id);
-  return ctx.res.empty();
-});
-
-// PATCH route
-app.patch('/users/:id', async (ctx) => {
-  const id = ctx.req.param('id');
-  const body = await ctx.req.bodyJson();
-  const user = await partialUpdateUser(id, body);
-  return ctx.res.json({ user });
-});
+app.get('/items', (ctx) => ctx.res.json([]));
+app.post('/items', (ctx) => ctx.res.json({ created: true }, 201));
+app.put('/items/:id', (ctx) => ctx.res.empty());
+app.patch('/items/:id', (ctx) => ctx.res.empty());
+app.delete('/items/:id', (ctx) => ctx.res.empty());
+app.options('/items', (ctx) =>
+  ctx.res.empty(204, { allow: 'GET, POST, OPTIONS' }),
+);
 ```
 
-Kori also supports the `.options()` method for handling OPTIONS requests.
+A handler returns a `Response`. `ctx.res` builds the usual ones:
 
-## HEAD Request Handling
+| Helper                                                                 | Response                                       |
+| ---------------------------------------------------------------------- | ---------------------------------------------- |
+| `json(body, status?, headers?)`                                        | JSON (`application/json`), default 200         |
+| `text(body, status?, headers?)`                                        | `text/plain; charset=utf-8`, default 200       |
+| `empty(status?, headers?)`                                             | no body, default 204                           |
+| `redirect(location, status?)`                                          | redirect, default 302                          |
+| `withHeaders(response, headers)`                                       | a copy of `response` with headers set          |
+| `badRequest`, `unauthorized`, `forbidden`, `notFound`, `internalError` | `{ "error": message }` with that status        |
+| `reply(status, body)`                                                  | a status and body declared by `responseSchema` |
 
-Kori automatically handles `HEAD` requests for any registered `GET` route. When a `HEAD` request is received, Kori processes it as a `GET` request but returns an empty body with the same headers.
+Any `Response` works too, for example `new Response(stream)`.
 
-```typescript
-// Registering a GET route automatically supports HEAD
-app.get('/users', (ctx) => {
-  return ctx.res.json({ users: [] });
+## Path parameters
+
+`:name` is a parameter, `:name?` an optional one, and `:name{regex}` one that
+must match a pattern. `ctx.req.param(name)` is typed from the path: a name that
+is not in the path does not compile, and an optional parameter is
+`string | undefined`.
+
+```ts
+import { createKori } from '@korix/kori';
+
+const app = createKori();
+
+app.get('/posts/:year/:slug?', (ctx) => {
+  const year: string = ctx.req.param('year');
+  const slug: string | undefined = ctx.req.param('slug');
+  return ctx.res.json({ year, slug });
 });
 
-// GET /users -> 200 OK, Content-Type: application/json, Body: {"users": []}
-// HEAD /users -> 200 OK, Content-Type: application/json, Body: (empty)
+app.get('/files/:name{[a-z]+\\.txt}', (ctx) =>
+  ctx.res.text(ctx.req.param('name')),
+);
 ```
 
-You do not need to (and cannot) register `HEAD` routes explicitly. Kori handles this transparently to ensure specification compliance.
+Parameter values are decoded strings (`/orgs/a%20b` gives `a b`). To turn them
+into numbers or check them, use a `params` schema (see
+[Validation](./validation)).
 
-## Path Parameters
+Other parts of the request:
 
-Kori automatically infers path parameter names at compile time for better IDE support:
+| Member                                | Gives                                              |
+| ------------------------------------- | -------------------------------------------------- |
+| `ctx.req.params()`                    | all path parameters                                |
+| `ctx.req.query(name)`, `queries()`    | a query value; all of them as `string[]` per key   |
+| `ctx.req.header(name)`, `headers()`   | a header; all headers                              |
+| `ctx.req.bodyJson()`, `bodyText()`    | the body (read once, shared)                       |
+| `ctx.req.method()`, `path()`, `url()` | method, decoded path, `URL`                        |
+| `ctx.req.pathTemplate()`              | the route's path, such as `/orgs/:org/members/:id` |
+| `ctx.req.raw()`                       | the `Request`                                      |
 
-```typescript
-// Single parameter - TypeScript infers { id: string }
-app.get('/users/:id', (ctx) => {
-  // ctx.req.param('id') is typed as string
-  const id = ctx.req.param('id');
-  return ctx.res.json({ userId: id });
-});
+## Prefixes
 
-// Multiple parameters - automatically inferred
-app.get('/users/:userId/posts/:postId', (ctx) => {
-  // ctx.req.params() is typed as { userId: string, postId: string }
-  const { userId, postId } = ctx.req.params();
-  return ctx.res.json({
-    userId, // string
-    postId, // string
-    message: `Post ${postId} by user ${userId}`,
-  });
-});
+`prefix(path)` returns a value whose routes start with `path`. Parameters in a
+prefix are typed in the routes below it, like their own.
 
-// Optional parameters (with ?)
-app.get('/search/:query/:page?', (ctx) => {
-  // ctx.req.params() is typed as { query: string, page?: string }
-  const { query, page } = ctx.req.params();
-  const pageNumber = page ? parseInt(page) : 1;
-  return ctx.res.json({ query, page: pageNumber });
-});
+```ts
+import { createKori } from '@korix/kori';
 
-// Custom regex patterns
-app.get('/files/:id{[0-9]+}', (ctx) => {
-  // ctx.req.param('id') is typed as string
-  const id = ctx.req.param('id'); // id will match only digits
-  return ctx.res.json({ fileId: id });
-});
+const app = createKori();
+const org = app.prefix('/orgs/:org');
+
+org.get('/members/:id', (ctx) =>
+  ctx.res.json({ org: ctx.req.param('org'), id: ctx.req.param('id') }),
+);
 ```
 
-The type inference works by parsing the route string at compile time and extracting parameter names, helping prevent typos and improve IDE autocompletion.
+A prefix is a value like any other: steps added after it apply only to its
+routes. See [Values and Steps](./values-and-steps).
 
-Note that type inference only works when you pass the route path as a string literal directly to the route method. It does not work for:
+## Matching
 
-- Routes defined with variables: `const path = '/users/:id'; app.get(path, ...)`
-- Path parameters from parent routes (defined in `createChild` prefix)
+- When two routes match, the one registered first wins.
+- A trailing slash is ignored: `/users/42/` matches `/users/:id`.
+- A path with malformed percent-encoding is answered
+  `400 {"error":"Malformed percent-encoding in path"}`.
 
-These parameters can still be accessed at runtime, but without autocomplete and typed as `string | undefined`.
+## Not found
 
-### Accessing Individual Parameters
+A request that no route matches gets `404 {"error":"Not Found"}`. To answer it
+yourself, register `notFound(handler)` on a value. The request then runs that
+value's chain, so its steps (logging, CORS headers from an `onResponse`, ...)
+apply to the 404 too.
 
-When you only need one parameter, use `param(name)` for cleaner code:
+```ts
+import { createKori } from '@korix/kori';
 
-```typescript
-app.get('/users/:id', (ctx) => {
-  // Simple and direct
-  const id = ctx.req.param('id');
-  return ctx.res.json({ userId: id });
-});
+const app = createKori().onResponse((ctx, response) =>
+  ctx.res.withHeaders(response, { 'x-app': 'demo' }),
+);
+
+app.notFound((ctx) =>
+  ctx.res.json(
+    { error: `No route for ${ctx.req.method()} ${ctx.req.path()}` },
+    404,
+  ),
+);
 ```
 
-For multiple parameters, use `params()` with destructuring:
+`notFound` can be registered once per app. Without it, the `errors[404]`
+option of `createKori` can set the 404 body; it runs no chain (see
+[Errors](./errors)). A request whose path matches a route but whose method
+does not is a 404 as well.
 
-```typescript
-app.get('/users/:userId/posts/:postId', (ctx) => {
-  const { userId, postId } = ctx.req.params();
-  return ctx.res.json({ userId, postId });
-});
-```
+## HEAD and OPTIONS
 
-## Route Groups and Children
-
-Create modular route groups using `createChild()`:
-
-```typescript
-// Create API v1 routes
-const apiV1 = app.createChild({
-  prefix: '/api/v1',
-  configure: (k) =>
-    k
-      .get('/status', (ctx) => {
-        return ctx.res.json({ version: 'v1', status: 'stable' });
-      })
-      .get('/users', (ctx) => {
-        return ctx.res.json({ users: getUsersV1() });
-      }),
-});
-
-// Create API v2 routes with different behavior
-const apiV2 = app.createChild({
-  prefix: '/api/v2',
-  configure: (k) =>
-    k
-      .onRequest((ctx) => {
-        // Add request logging for v2 only
-        ctx.log().info('API v2 request', { path: ctx.req.url().pathname });
-      })
-      .get('/status', (ctx) => {
-        return ctx.res.json({
-          version: 'v2',
-          status: 'beta',
-          features: ['enhanced-validation', 'better-errors'],
-        });
-      })
-      .get('/users', (ctx) => {
-        return ctx.res.json({ users: getUsersV2() });
-      }),
-});
-
-// Admin routes with authentication
-const adminRoutes = app.createChild({
-  prefix: '/admin',
-  configure: (k) =>
-    k
-      .onRequest((ctx) => {
-        const token = ctx.req.header('authorization')?.replace('Bearer ', '');
-        if (!token || !isValidAdminToken(token)) {
-          return ctx.res.unauthorized({ message: 'Admin access required' });
-        }
-        return ctx.withReq({ isAdmin: true });
-      })
-      .get('/dashboard', (ctx) => {
-        return ctx.res.json({ dashboard: 'admin data' });
-      }),
-});
-```
-
-## Route Registration Order
-
-Routes are matched in the order they are registered. More specific routes should be defined before less specific ones:
-
-```typescript
-// ✅ Correct: specific routes first
-app.get('/users/me', (ctx) => {
-  return ctx.res.json({ user: getCurrentUser(ctx) });
-});
-
-app.get('/users/:id', (ctx) => {
-  const id = ctx.req.param('id');
-  return ctx.res.json({ user: getUserById(id) });
-});
-
-// ❌ Incorrect: this would never be reached
-// app.get('/users/:id', handler);
-// app.get('/users/me', handler); // Never matched!
-```
+A `HEAD` request runs the `GET` route for its path and sends the response
+without its body. `OPTIONS` is not answered automatically: it runs an
+`app.options(path, handler)` route, or gets a 404. For CORS preflights, use
+`@korix/cors` (see [HTTP](./http)).

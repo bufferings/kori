@@ -17,6 +17,7 @@
     "changeset:version": "changeset version && pnpm sync:version",
     "changeset:publish": "changeset publish",
     "sync:version": "turbo run sync:version",
+    "docs:check": "turbo run docs:check",
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",

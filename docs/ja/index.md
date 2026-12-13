@@ -3,27 +3,30 @@ layout: home
 
 hero:
   name: 'Kori'
-  text: '流れるような型安全性'
-  tagline: 'スキーマから型、バリデーション、ドキュメントへ'
+  text: 'TypeScriptの薄いハンドラーフレームワーク'
+  tagline: 'Web標準の上で、戻り値から型が育つコンテキスト。バリデーションとOpenAPIを標準構成で'
   actions:
     - theme: brand
       text: はじめる
+      link: /ja/guide/getting-started
+    - theme: alt
+      text: Koriとは？
       link: /ja/guide/what-is-kori
     - theme: alt
       text: GitHubで見る
       link: https://github.com/bufferings/kori
 
 features:
-  - title: 実績あるルーティング
-    details: Honoの実績あるルーターをベースに構築 - 高速、軽量、本番環境対応。ルーティングエンジンがパフォーマンスを処理するので、ビジネスロジックに集中できます。
-  - title: スキーマ駆動開発
-    details: 一つのZodスキーマがバリデーション、TypeScript型、OpenAPIドキュメントを提供。他のStandard Schemaライブラリもバリデーションと型に対応。
-  - title: ランタイムキャストゼロ
-    details: バリデーション済みリクエストデータに自動型推論でアクセス。手動キャスト、型アサーション、ランタイムサプライズは一切不要。
-  - title: 型安全なコンテキスト進化
-    details: プラグインとフックがメソッドチェーンを通じて正確に型付けされたプロパティでコンテキストを拡張。機能を追加するにつれて、コンテキストが安全に成長。
-  - title: 構造化ログ
-    details: リクエストログとシステムログを備えたコンテキスト対応ログAPI。デフォルトはシンプルなコンソール出力、カスタムレポーターで拡張可能。
-  - title: Web標準ベース
-    details: WHATWG RequestとResponse APIを使用。モダンで標準準拠のHTTP処理。
+  - title: 戻り値で型が育つコンテキスト
+    details: ステップは ctx.withReq(...) を返すことでリクエストコンテキストに値を足します。next() のミドルウェアも書き換えもなく、ハンドラーの ctx の型は、その前に実際に動くステップから決まります。
+  - title: イミュータブルな値
+    details: どのメソッドも新しい値を返し、ルートは登録された値のチェーンだけを実行します。ルートが何を実行するかは、その値を見ればわかります。
+  - title: 少ない概念
+    details: 値、ステップ、ルート、プラグイン。ステップの付け忘れのようなミスは、コンパイル時か ready() の時点で、ファイルと行つきで知らせます。
+  - title: バリデーションとOpenAPIが標準構成
+    details: Standard Schema対応のライブラリ（Zod、Valibot、ArkTypeなど）でリクエストとレスポンスを検証し、同じスキーマがOpenAPIドキュメントでルートを説明します。
+  - title: Web標準の小さなコア
+    details: コアが使うのは Request、Response、fetch だけで、Node.js固有のコードはありません。Node.jsサーバー、ロガー、OpenAPI、CORSは別パッケージです。
+  - title: fetch が動くところで動く
+    details: Node.jsではグレースフルシャットダウンつきで。Bun、Deno、Cloudflare Workersでは ready() の fetch 関数をそのまま渡します。
 ---

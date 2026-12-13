@@ -50,6 +50,30 @@ This replaces the former type-aware ESLint rule `kori/no-barrel-internal`, becau
 ks check-barrel-internal
 ```
 
+### `check-docs`
+
+Type-checks every TypeScript code block (` ```ts ` and ` ```typescript `) in `docs/**/*.md`, the root
+`README.md` and `packages/*/README.md`, and checks that each page of `docs/en` and `docs/ja` has the same code blocks.
+`@korix/example` runs it as `pnpm docs:check` (the blocks resolve packages from there); CI runs it from the root with
+`pnpm docs:check`.
+
+- Each block is a module of its own. Blocks named with a title (` ```ts [app.ts] `) on one page are files of one
+  project and can import each other (`./app.js`); a name that repeats starts a new project.
+- A block marked ` ```ts no-check ` is skipped. Use it only for code that is partial on purpose.
+- Code that a block needs but should not show goes in an HTML comment right before the block:
+
+  ```md
+  <!-- docs-check prelude
+  declare const db: { query(sql: string): Promise<unknown[]> };
+  -->
+  ```
+
+  `<!-- docs-check page-prelude ... -->` applies to every block after it on the page.
+
+```bash
+ks check-docs
+```
+
 ## License
 
 MIT

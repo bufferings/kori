@@ -1,121 +1,75 @@
 # Koriとは？
 
-Kori - 日本語で氷🧊を意味する - は、クールで型安全性ファーストの開発を実現するTypeScript Webフレームワークです。
+Kori（氷）は、TypeScriptのための薄いハンドラーフレームワークです。Web標準の上に作られていて、リクエストは `Request` として届き、ハンドラーは `Response` を返します。アプリは `fetch(request)` を呼べる環境ならどこでも動かせます。
 
-シンプルに始めて、必要に応じて型安全な機能を使用できます。
+Kori自体が持つ機能は多くありません。標準構成では、多くのAPIで必要になる2つを加えます。[Standard Schema](https://standardschema.dev/) 対応のライブラリ（Zod、Valibot、ArkTypeなど）によるリクエストとレスポンスのバリデーションと、同じスキーマから作るOpenAPIドキュメントです。これらは多くのWebフレームワークにもある機能なので、Koriならではの特徴というわけではありません。Koriのアプリはここから始める、という位置づけです。
 
-## シンプルに始める
+```ts
+import { createKori } from '@korix/kori';
+import { stdSchemaValidator } from '@korix/std-schema-adapter';
+import { z } from 'zod';
 
-```typescript
+const app = createKori({ validator: stdSchemaValidator() });
+
+app.post('/users', {
+  requestSchema: { body: z.object({ name: z.string().min(1) }) },
+  responseSchema: { '201': z.object({ id: z.string(), name: z.string() }) },
+  handler: (ctx) => {
+    const { name } = ctx.req.validatedBody();
+    return ctx.res.reply(201, { id: 'u1', name });
+  },
+});
+```
+
+## 設計上の選択
+
+**型付きのコンテキストは、戻り値からだけ育ちます。** ステップは `ctx.withReq({ ... })` を返すことでリクエストコンテキストに値を足し、そのあとに登録したルートの型にそれが現れます。`next()` で進むミドルウェアはなく、コンテキストを書き換えて何かを足すこともありません。これがKoriのいちばんの設計目標です。ハンドラーの `ctx` の型は、その前で実際に動くステップから計算されます。
+
+```ts
 import { createKori } from '@korix/kori';
 
 const app = createKori();
 
-app.get('/', (ctx) => {
-  return ctx.res.json({ message: 'Hello Kori!' });
+const authed = app.onRequest((ctx) => {
+  const user = ctx.req.header('x-user');
+  if (!user) {
+    return ctx.res.unauthorized();
+  }
+  return ctx.withReq({ user });
 });
+
+authed.get('/me', (ctx) => ctx.res.json({ user: ctx.req.user }));
+app.get('/health', (ctx) => ctx.res.text('ok'));
 ```
 
-## 型安全なコンテキスト
+`/me` では `ctx.req.user` は `string` です。`/health` は、そのステップを実行しない `app` に登録しているので、`ctx.req.user` はありません。
 
-完全な型安全性でアプリケーション環境を拡張：
+**どのメソッドも新しい値を返します。** `app.onRequest(...)` は `app` を変更せず、ステップがひとつ増えた新しい値を返します。ルートは、登録された値のチェーンを、書かれた順にそのまま実行します。詳しくは [値とステップ](./values-and-steps) を参照してください。
 
-```typescript
-import { createKori } from '@korix/kori';
+**シンプルとは、概念が少ないことです。便利さを削ることではありません。** アプリは値、ステップ、ルート、プラグインで組み立てます。レスポンスのヘルパー、型付きのパスパラメータ、型付きのレスポンス、起動時のチェックはそろっています。そのかわり、同じことをする別のやり方はたいていありません。
 
-const app = createKori().onStart(async (ctx) => {
-  const config = { apiVersion: 'v1' };
+## 小さなコア
 
-  // 型安全な環境拡張
-  return ctx.withEnv({ config });
-});
+`@korix/kori` はWeb標準のAPIだけを使い、Node.js固有のコードを含みません。ランタイムに依存するものや、すべてのアプリが必要とはしないものは、別のパッケージにしています。
 
-app.get('/status', (ctx) => {
-  // 完全に型付けされた環境アクセス
-  const version = ctx.env.config.apiVersion;
-  return ctx.res.json({ version, status: 'healthy' });
-});
-```
+| パッケージ                         | 役割                                                 |
+| ---------------------------------- | ---------------------------------------------------- |
+| `@korix/kori`                      | コア：値、ステップ、ルート、プラグイン               |
+| `@korix/std-schema-adapter`        | バリデーションでStandard Schemaのスキーマを実行      |
+| `@korix/std-schema-openapi-plugin` | Standard JSON SchemaからOpenAPIドキュメントを作る    |
+| `@korix/openapi-plugin`            | 任意のコンバーターでOpenAPIドキュメントを作る        |
+| `@korix/openapi-swagger-ui-plugin` | OpenAPIドキュメントのSwagger UI                      |
+| `@korix/nodejs-server`             | Node.jsでアプリを配信、リクエスト単位のログ          |
+| `@korix/logger`                    | 構造化ロガー（ログレベル、JSONまたは読みやすい形式） |
+| `@korix/cors`                      | CORS                                                 |
+| `@korix/eslint-plugin`             | 捨てられた値を報告するLintルール（ESLint/Oxlint）    |
 
-## 型安全なバリデーション
+コアのルーティングには [Hono](https://hono.dev/) のルーターを使っています。
 
-スキーマを一度定義すれば、バリデーションと型が自動的に取得：
+## ランタイム
 
-```typescript
-import { createKori } from '@korix/kori';
-import {
-  stdRequestSchema,
-  enableStdRequestValidation,
-} from '@korix/std-schema-adapter';
-import { z } from 'zod';
+`await app.ready()` で `fetch(request)` 関数が手に入ります。Node.jsでは `@korix/nodejs-server` がグレースフルシャットダウンつきで配信します。Bun、Deno、Cloudflare Workersには、その `fetch` 関数をそのまま渡します。詳しくは [ランタイム](./runtimes) を参照してください。
 
-const app = createKori({
-  ...enableStdRequestValidation(),
-});
+## 目指していること：人にもAIにも扱いやすく
 
-app.post('/users', {
-  requestSchema: stdRequestSchema({
-    body: z.object({
-      name: z.string().min(1),
-      age: z.number().int().min(0),
-    }),
-  }),
-  handler: (ctx) => {
-    // 完全に型付けされバリデーション済み - キャストは不要！
-    const { name, age } = ctx.req.validatedBody();
-    return ctx.res.json({ id: '123', name, age });
-  },
-});
-```
-
-## 同じスキーマ、OpenAPIドキュメント
-
-OpenAPIプラグインを使用すると、バリデーションスキーマがOpenAPIドキュメントになります：
-
-```typescript
-import { createKori } from '@korix/kori';
-import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
-import {
-  stdRequestSchema,
-  stdResponseSchema,
-  enableStdRequestAndResponseValidation,
-} from '@korix/std-schema-adapter';
-import { stdSchemaOpenApiPlugin } from '@korix/std-schema-openapi-plugin';
-import { z } from 'zod';
-
-const app = createKori({
-  ...enableStdRequestAndResponseValidation(),
-})
-  .applyPlugin(
-    stdSchemaOpenApiPlugin({ info: { title: 'My API', version: '1.0.0' } }),
-  )
-  .applyPlugin(swaggerUiPlugin());
-
-app.post('/users', {
-  requestSchema: stdRequestSchema({
-    body: z.object({
-      name: z.string(),
-      age: z.number(),
-    }),
-  }),
-  responseSchema: stdResponseSchema({
-    '201': z.object({
-      id: z.number(),
-      name: z.string(),
-      age: z.number(),
-    }),
-  }),
-  handler: (ctx) => {
-    const { name, age } = ctx.req.validatedBody();
-    return ctx.res.status(201).json({ id: 1, name, age });
-  },
-});
-```
-
-http://localhost:3000/docs にアクセスすると、インタラクティブなAPIドキュメントが表示されます。
-
-![Swagger UI](/swagger-ui.png)
-
-## Honoルーターによる実装
-
-最後に、KoriはHonoの実戦でテストされたルーターを統合しています。これにより、高速なルーティングパフォーマンスと信頼性を実現しています。
+Koriは、人にもAIのコーディングツールにも読みやすく、変更しやすいことを目指しています。ひとつのことにはひとつのやり方、実際に動くコードに沿った型、そしてミスを早めに（コンパイル時か、ファイルと行つきで `ready()` が）知らせること。これは設計の目標であって、測定した結果ではありません。

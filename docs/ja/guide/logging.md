@@ -1,221 +1,128 @@
 # ログ
 
-構造化ログ出力、コンテキスト対応ログ、設定オプションを含むKoriのログ機能の使用方法を学びます。
+## ctx.log()
 
-## 概要
+ステップとハンドラーは `ctx.log()` でログを出します。リクエストの中では、どの行にもリクエストのメソッドとパスが付きます。`onStart` の中では `phase: "app"` が付きます。
 
-Koriは設定可能なレポーターを持つ構造化ログシステムを提供します。ロガーは構造化ログエントリを生成し、デフォルトのコンソールレポーターは学習と素早い開始のための開発用の人間が読みやすい色付き出力を提供します。
+```ts
+import { createKori } from '@korix/kori';
 
-実際のアプリケーションには、より良いパフォーマンスと機能のためにPinoなどの高性能ロガーの使用を推奨します（公式アダプターは準備中です）。
-
-## ログの種類
-
-Koriは、Koriコンテキストの内外に応じてロガーを提供します：
-
-### Koriコンテキスト外
-
-アプリケーションセットアップとシステム全体のイベントには`app.log()`を使用：
-
-```typescript
-const app = createKori();
-
-// アプリケーション開始前に使用
-app.log().info('Setting up application', { port: 3000 });
-```
-
-### Koriコンテキスト内
-
-フックとハンドラー内では`ctx.log()`を使用：
-
-```typescript
-const app = createKori()
-  .onStart(async (ctx) => {
-    // ライフサイクルフック内で使用
-    ctx.log().info('Initializing database connection');
-
-    const db = await connectDatabase();
-    return ctx.withEnv({ db });
-  })
-  .get('/users', (ctx) => {
-    // リクエストハンドラー内で使用（リクエストメタデータを自動的に含む）
-    ctx.log().info('Processing user request');
-    return ctx.res.json({ users: [] });
-  });
-```
-
-## ログレベル
-
-Koriは重要度順に5つのログレベルをサポートします：
-
-```typescript
-app.get('/example', (ctx) => {
-  const logger = ctx.log();
-
-  logger.debug('Processing data', { userId: '123' }); // 最も詳細
-  logger.info('Request completed successfully');
-  logger.warn('Rate limit approaching', { remaining: 5 });
-  logger.error('Database connection failed', { err: error });
-  logger.fatal('Critical system failure'); // 最も重要
-
-  return ctx.res.json({ result: 'ok' });
+const app = createKori().onStart((ctx) => {
+  ctx.log().info('starting');
 });
-```
 
-最小ログレベルを設定：
-
-```typescript
-const app = createKori({
-  loggerOptions: {
-    level: 'info', // info以上のみログ（warn、error、fatal）
-  },
-});
-```
-
-## 構造化ログ
-
-Koriは一貫したフィールドとタイムスタンプを持つ構造化ログエントリを生成します。デフォルトのコンソールレポーターは開発用に人間が読みやすい色付きログを出力します：
-
-```typescript
 app.get('/users/:id', (ctx) => {
-  const logger = ctx.log();
-
-  logger.info('Fetching user', { userId: ctx.req.param('id') });
-
-  return ctx.res.json({ user: { id: '123', name: 'John' } });
+  ctx.log().info('get user', { id: ctx.req.param('id') });
+  return ctx.res.json({ id: ctx.req.param('id') });
 });
 ```
 
-デフォルト出力（pretty形式）：
+デフォルトでは、呼び出しごとにJSONを1行、標準出力に書きます。
 
-```log
-2025-10-13T15:22:11.921Z INFO  [app:request] Fetching user {"userId":"1"}
+```text
+{"level":"info","msg":"starting","phase":"app"}
+{"level":"info","msg":"get user","method":"GET","path":"/users/1","id":"1"}
 ```
 
-JSON形式が必要な場合は、ロガーを設定します：
+## Logger インターフェース
 
-```typescript
-import { KoriConsoleReporterPresets } from '@korix/kori';
+Koriのコアが定義しているのは、インターフェースとこのシンプルなコンソールロガーだけです。ロガーは `debug`、`info`、`warn`、`error`（どれも `(msg, data?)`）と、`child(fields)` を持ちます。`child(fields)` は、すべての行に `fields` を足すロガーを返します。`createKori({ logger })` に渡すのはファクトリー、つまりフィールドから `Logger` を作る関数です。Koriはこれをリクエストのフィールド（または `phase: "app"`）で呼びます。
 
-const app = createKori({
-  loggerOptions: {
-    reporter: KoriConsoleReporterPresets.json(),
-  },
-});
-```
+```ts
+import { createKori, type Logger, type LoggerFactory } from '@korix/kori';
 
-JSON出力：
+const lines: unknown[] = [];
 
-```json
-{
-  "time": 1754201824386,
-  "level": "info",
-  "channel": "app",
-  "name": "request",
-  "message": "Fetching user",
-  "meta": { "userId": "1" }
-}
-```
-
-## ロガー設定
-
-アプリケーション起動時にログ動作を設定：
-
-```typescript
-import { KoriConsoleReporterPresets, serializeError } from '@korix/kori';
-
-const app = createKori({
-  loggerOptions: {
-    level: 'debug',
-    bindings: {
-      service: 'user-api',
-      version: '1.2.0',
-    },
-    reporter: KoriConsoleReporterPresets.json(),
-    errorSerializer: serializeError,
-  },
-});
-```
-
-利用可能なオプション：
-
-- `level`：最小ログレベルを設定（このレベル以下のログは無視される）
-- `bindings`：すべてのログエントリに自動的に追加されるキー値ペア
-- `reporter`：出力設定（デフォルト：`KoriConsoleReporterPresets.pretty()`）
-- `errorSerializer`：エラーログのシリアライズ方法を制御。パスワードやトークンなどの機密情報をエラーログから除外するためにカスタマイズ可能（デフォルト：`serializeError`）
-
-## パフォーマンス最適化
-
-### レベルチェック
-
-ログが無効な場合の高コスト操作を回避：
-
-```typescript
-app.get('/debug', (ctx) => {
-  const logger = ctx.log();
-
-  // 高コストな計算の前にデバッグレベルが有効かチェック
-  if (logger.isLevelEnabled('debug')) {
-    const expensiveData = computeSystemMetrics(); // 必要な場合のみ実行
-    logger.debug('System metrics', { metrics: expensiveData });
-  }
-
-  return ctx.res.json({ status: 'ok' });
-});
-```
-
-### 遅延メタデータ生成
-
-ログが有効な場合のみ実行される高コストなメタデータ計算には関数を使用：
-
-```typescript
-app.get('/profile', (ctx) => {
-  const logger = ctx.log();
-
-  // infoレベルが有効な場合のみ関数が呼ばれる
-  logger.info('User profile accessed', () => {
-    return {
-      userStats: calculateUserStatistics(ctx.req.param('id')),
-      memoryUsage: process.memoryUsage(),
-      timestamp: Date.now(),
+const memoryLogger: LoggerFactory = (fields) => {
+  const write =
+    (level: string) => (msg: string, data?: Record<string, unknown>) => {
+      lines.push({ level, msg, ...fields, ...data });
     };
-  });
+  const logger: Logger = {
+    debug: write('debug'),
+    info: write('info'),
+    warn: write('warn'),
+    error: write('error'),
+    child: (more) => memoryLogger({ ...fields, ...more }),
+  };
+  return logger;
+};
 
-  return ctx.res.json({ profile: getUserProfile() });
+const app = createKori({ logger: memoryLogger });
+```
+
+この形で、どんなログライブラリでもつなげられます。
+
+## @korix/logger
+
+`@korix/logger` は、ログレベルによるフィルター、JSONまたは読みやすい形式の出力、エラーのシリアライズを備えた構造化ロガーです。
+
+```ts
+import { createKori } from '@korix/kori';
+import { createLogger, prettyReporter } from '@korix/logger';
+
+const app = createKori({
+  logger: createLogger({
+    level: process.env.NODE_ENV === 'production' ? 'info' : 'debug',
+    bindings: { service: 'api' },
+    reporter:
+      process.env.NODE_ENV === 'production' ? undefined : prettyReporter(),
+  }),
+});
+
+app.get('/users/:id', (ctx) => {
+  ctx.log().info('get user', { id: ctx.req.param('id') });
+  return ctx.res.json({ id: ctx.req.param('id') });
 });
 ```
 
-メタデータ関数は遅延実行されます - ログレベルが有効な場合のみ実行され、不要な計算を回避します。
-
-## プラグイン開発
-
-プラグイン開発時は、`createKoriPluginLogger()`を使用してログをより良く整理します：
-
-```typescript
-export function myPlugin<
-  Env extends KoriEnvironment,
-  Req extends KoriRequest,
-  Res extends KoriResponse,
->(): KoriPlugin<Env, Req, Res> {
-  return defineKoriPlugin({
-    name: 'my-plugin',
-    version: '0.0.0',
-    apply(kori) {
-      const log = createKoriPluginLogger({
-        baseLogger: kori.log(),
-        pluginName: 'my-plugin',
-      });
-      log.info('Plugin initialized');
-
-      return kori.onRequest((ctx) => {
-        const requestLog = createKoriPluginLogger({
-          baseLogger: ctx.log(),
-          pluginName: 'my-plugin',
-        });
-        requestLog.info('Processing request');
-      });
-    },
-  });
-}
+```text
+{"time":1797178934231,"level":"info","msg":"get user","service":"api","method":"GET","path":"/users/1","id":"1"}
+16:22:14.233 INFO get user service=api method=GET path=/users/1 id=1
 ```
 
-プラグインロガーは、より良い整理とデバッグのために、自動的にログを`plugin.{pluginName}`チャネルに名前空間化します。
+1行目はデフォルトの `jsonReporter()`（本番）、2行目は `prettyReporter()` の出力です。データに含まれるエラー（どの深さでも、`error` キーの下でも）は、名前、メッセージ、スタック、causeつきでシリアライズされます。すべてのオプションはパッケージの [README](https://github.com/bufferings/kori/tree/main/packages/logger) を参照してください。
+
+## Node.jsでのリクエスト単位のログ
+
+`@korix/nodejs-server` の `alsLogging()` は、リクエストのログフィールドを `AsyncLocalStorage` に保持します。そのため、ハンドラーから呼ばれるコードでも、`ctx` を渡さずにリクエストのフィールドつきでログを出せます。
+
+```ts
+import { createKori } from '@korix/kori';
+import { alsLogging } from '@korix/nodejs-server';
+
+const logging = alsLogging();
+
+function findUser(id: string) {
+  logging.currentLog().info('db lookup', { id });
+  return { id };
+}
+
+const app = createKori({ ...logging.options });
+
+app.get('/users/:id', (ctx) => {
+  logging.annotate({ userId: ctx.req.param('id') });
+  ctx.log().info('get user');
+  return ctx.res.json(findUser(ctx.req.param('id')));
+});
+```
+
+```text
+{"level":"info","msg":"get user","traceId":"t-123","userId":"1","method":"GET","path":"/users/1"}
+{"level":"info","msg":"db lookup","traceId":"t-123","userId":"1","id":"1"}
+```
+
+- どのリクエストにも `traceId` が付きます。`x-trace-id` ヘッダーの値か、なければランダムなUUIDです。
+- `annotate(fields)` は、現在のリクエストでそれ以降に出るすべての行にフィールドを足します。
+- `logging.options` は `logger` と `wrapRequest` を持っています。`createKori` に展開して渡してください。その `wrapRequest` をほかのものと組み合わせる方法は [HTTP](./http#request-wrappers) を参照してください。
+- `@korix/logger` のレポーターで書き出すには、`alsLogging({ sink: toSink(jsonReporter()) })` のように渡します（`toSink` と `jsonReporter` は `@korix/logger` から）。
+
+## ルートテーブル {#route-table}
+
+`createKori({ routeTable: true })` にすると、`ready()` のときにルートごとに1行、実行するステップと登録した場所をログに出します。
+
+```text
+{"level":"info","msg":"route","phase":"app","method":"GET","path":"/me","steps":["onRequest(requireUser)","audit.onRequest(<anonymous app.ts:3:41>)"],"where":"app.ts:8:47"}
+```
+
+ステップのラベルは関数名で、無名関数なら `<anonymous file:line:col>` です。プラグインのステップには、プラグイン名が前に付きます。同じ情報は `(await app.ready()).routes()` でデータとしても取れます。

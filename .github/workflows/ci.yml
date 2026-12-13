@@ -46,6 +46,13 @@ jobs:
       - name: Test
         run: pnpm test
 
+      - name: Docs code check
+        run: pnpm docs:check
+
+      - name: Docs build
+        if: matrix.node-version == '22'
+        run: pnpm docs:build
+
   # Guards for the rewrite. Compares this checkout with a pinned baseline:
   # main before the rewrite. Line caps are reported only until size-limits.json sets "enforce": true.
   guards:
