@@ -9,6 +9,7 @@ These packages are marked `"private": true` (their `description` says so) and mu
 - `@korix/std-schema-openapi-plugin`
 - `@korix/openapi-swagger-ui-plugin`
 - `@korix/nodejs-server`
+- `@korix/logger` (new in PR 8)
 
 Packages are rebuilt on the new core one PR at a time; until its PR, a package's scripts skip build/typecheck/lint/test
 and oxlint ignores it. Rebuilt so far (scripts and lint back on, still private):
@@ -21,6 +22,8 @@ and oxlint ignores it. Rebuilt so far (scripts and lint back on, still private):
   its routes set `meta.openapi: false`, which `openApi()` leaves out)
 - `@korix/nodejs-server` (PR 7: `serve(app, { port?, hostname?, signals?, onListen? })` over @hono/node-server with
   graceful `close()`, and `alsLogging()` for `createKori({ logger, wrapRequest })`)
+- `@korix/logger` (PR 8: `createLogger({ level?, reporter?, bindings?, errorSerializer? })` for `createKori({ logger })`,
+  `jsonReporter()`, `prettyReporter()`, `silentReporter()`, `serializeError()`, and `toSink()` for `alsLogging({ sink })`)
 
 `@korix/example`, `@korix/script` and `@korix/eslint-config` were private before the rewrite and stay private.
 
@@ -29,4 +32,4 @@ package.json is not private. With every package private, its publish plan is emp
 `privatePackages` defaults to `{ version: false, tag: false }` in @changesets/cli 3, `changeset version` bumps nothing,
 keeps the pending changesets, and no git tag is made for a private package.
 
-PR 12: remove `"private": true` and the description suffix from the six packages above, and delete this file.
+PR 12: remove `"private": true` and the description suffix from the seven packages above, and delete this file.
