@@ -46,9 +46,11 @@ async function worker(appsModule, root, scenario, warmup, requests) {
   for (let i = 0; i < warmup; i++) {
     await (await fetchFn(makeRequest(scenario, i))).arrayBuffer();
   }
+  // Build every request before the timer so the timed loop measures the framework only.
+  const prepared = Array.from({ length: requests }, (_, i) => makeRequest(scenario, i));
   const start = process.hrtime.bigint();
   for (let i = 0; i < requests; i++) {
-    await (await fetchFn(makeRequest(scenario, i))).arrayBuffer();
+    await (await fetchFn(prepared[i])).arrayBuffer();
   }
   const seconds = Number(process.hrtime.bigint() - start) / 1e9;
   process.stdout.write(JSON.stringify({ rps: requests / seconds }));
