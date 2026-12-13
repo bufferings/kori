@@ -63,7 +63,7 @@ With validation configured, the full order for one request is:
 1. `onRequest` hooks
 2. Request validation (on failure, the request validation failure handler responds and the handler does not run)
 3. Route handler
-4. Response validation (on failure, a response returned by the response validation failure handler is sent; if no handler returns one, a `500` replaces the handler's response)
+4. Response validation (on failure, a response returned by the response validation failure handler is sent; if no handler returns one, a `500` replaces the handler's response by default, or the original response is sent with `responseValidation: 'log'`)
 5. `onError` hooks, if any step throws
 6. `defer` callbacks, always
 
