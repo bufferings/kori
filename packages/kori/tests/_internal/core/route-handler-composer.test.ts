@@ -10,6 +10,7 @@ import { createKoriValidator } from '../../../src/validator/index.js';
 
 import { composeRouteHandler } from '../../../src/_internal/core/route-handler-composer.js';
 import { createKoriLoggerFactory } from '../../../src/logging/logger-factory.js';
+import { createLoggerFactoryStub } from '../../test-utils.js';
 
 // Test validators and schemas
 const testProvider = 'test';
@@ -663,7 +664,14 @@ describe('composeRouteHandler', () => {
         }),
         routeOptions: createRouteOptions({
           handler: (ctx: any) => ctx.res.text('original'),
-          responseSchema: testResponseSchema,
+          responseSchema: createKoriResponseSchema({
+            provider: testProvider,
+            responses: {
+              '200': {
+                content: { 'text/plain': createKoriSchema({ provider: testProvider, definition: {} }) },
+              } as any,
+            },
+          }),
         }),
       });
 
@@ -748,14 +756,45 @@ describe('composeRouteHandler', () => {
 
       expect(routeOnFail).toHaveBeenCalledTimes(1);
       expect(instanceOnFail).toHaveBeenCalledTimes(1);
-      expect(res.getStatus()).toBe(200);
-      expect(await res.build().text()).toBe('invalid');
+      expect(res.getStatus()).toBe(500);
+      expect(res.getBody()).toEqual({
+        error: { type: 'INTERNAL_SERVER_ERROR', message: 'Response validation failed' },
+      });
+    });
+
+    test('a handler that returns a response wins in log mode too', async () => {
+      const routeOnFail = vi.fn((ctx: any) => ctx.res.badRequest({ message: 'handled' }));
+
+      const composed = composeRouteHandler({
+        instanceOptions: createInstanceOptions({
+          responseValidator: testResponseValidator,
+          responseValidation: 'log',
+        }),
+        routeOptions: createRouteOptions({
+          handler: (ctx: any) => ctx.res.text('invalid'),
+          responseSchema: testResponseSchema,
+          routeOnResponseValidationFailure: routeOnFail,
+        }),
+      });
+
+      const res = await composed(createMockContext() as any);
+
+      expect(routeOnFail).toHaveBeenCalledTimes(1);
+      expect(res.getStatus()).toBe(400);
+      expect((res.getBody() as any).error.message).toBe('handled');
     });
   });
 
   describe('response validation fallback behavior', () => {
-    test('returns original response when no handlers process failure', async () => {
-      const handler = vi.fn((ctx: any) => ctx.res.text('original'));
+    test('answers 500 by default (strict) and discards what the handler set', async () => {
+      const handler = vi.fn((ctx: any) =>
+        ctx.res
+          .status(201)
+          .setHeader('x-custom', '1')
+          .setHeader('cache-control', 'max-age=60')
+          .setCookie('session', 'abc')
+          .text('original'),
+      );
 
       const composed = composeRouteHandler({
         instanceOptions: createInstanceOptions({ responseValidator: testResponseValidator }),
@@ -767,9 +806,66 @@ describe('composeRouteHandler', () => {
 
       const ctx = createMockContext();
       const res = await composed(ctx as any);
+      const built = res.build();
 
-      expect(res.getStatus()).toBe(200);
-      expect(await res.build().text()).toBe('original');
+      expect(built.status).toBe(500);
+      expect(await built.json()).toEqual({
+        error: { type: 'INTERNAL_SERVER_ERROR', message: 'Response validation failed' },
+      });
+      expect(built.headers.get('content-type')).toBe('application/json; charset=utf-8');
+      expect(built.headers.get('x-custom')).toBeNull();
+      expect(built.headers.get('cache-control')).toBeNull();
+      expect(built.headers.get('set-cookie')).toBeNull();
+    });
+
+    test('logs the failure at error level with method, path, status and reason', async () => {
+      const composed = composeRouteHandler({
+        instanceOptions: createInstanceOptions({ responseValidator: testResponseValidator }),
+        routeOptions: createRouteOptions({
+          handler: (ctx: any) => ctx.res.status(404).json({}),
+          responseSchema: testResponseSchema,
+        }),
+      });
+
+      const { logger, factory } = createLoggerFactoryStub();
+      const req = createKoriRequest({
+        rawRequest: new Request('http://localhost/users/1'),
+        pathParams: { id: '1' },
+        pathTemplate: '/users/:id',
+      });
+      const ctx = createKoriHandlerContext({ env: {} as any, req, res: createKoriResponse(), loggerFactory: factory });
+      const res = await composed(ctx as any);
+
+      expect(res.getStatus()).toBe(500);
+      expect(logger.error).toHaveBeenCalledTimes(1);
+    });
+
+    test("returns the original response in 'log' mode and logs at warn level", async () => {
+      const handler = vi.fn((ctx: any) => ctx.res.setHeader('x-custom', '1').text('original'));
+
+      const composed = composeRouteHandler({
+        instanceOptions: createInstanceOptions({ responseValidator: testResponseValidator, responseValidation: 'log' }),
+        routeOptions: createRouteOptions({
+          handler,
+          responseSchema: testResponseSchema,
+        }),
+      });
+
+      const { logger, factory } = createLoggerFactoryStub();
+      const req = createKoriRequest({
+        rawRequest: new Request('http://localhost/'),
+        pathParams: {},
+        pathTemplate: '/',
+      });
+      const ctx = createKoriHandlerContext({ env: {} as any, req, res: createKoriResponse(), loggerFactory: factory });
+      const res = await composed(ctx as any);
+      const built = res.build();
+
+      expect(built.status).toBe(200);
+      expect(built.headers.get('x-custom')).toBe('1');
+      expect(await built.text()).toBe('original');
+      expect(logger.warn).toHaveBeenCalledTimes(1);
+      expect(logger.error).not.toHaveBeenCalled();
     });
   });
 

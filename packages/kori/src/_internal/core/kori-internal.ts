@@ -1,15 +1,22 @@
-import { type KoriEnvironment, type KoriRequest, type KoriResponse } from '../../context/index.js';
+import {
+  createKoriErrorBodyBuilder,
+  type KoriEnvironment,
+  type KoriErrorBodyBuilder,
+  type KoriRequest,
+  type KoriResponse,
+} from '../../context/index.js';
 import { KoriError, KoriErrorCode } from '../../error/index.js';
 import { type KoriFetchHandler, type KoriInitializedFetchHandler } from '../../fetch-handler/index.js';
 import { type KoriOnErrorHook, type KoriOnRequestHook, type KoriOnStartHook } from '../../hook/index.js';
 import {
   type Kori,
   type CreateKoriOptions,
+  type KoriResponseValidationMode,
   type KoriRouteNotFoundHandler,
   createDefaultRouteNotFoundHandler,
 } from '../../kori/index.js';
 import { type KoriLogger, type KoriLoggerFactory } from '../../logging/index.js';
-import { createKoriLoggerFactory, createInstanceLogger } from '../../logging/index.js';
+import { createKoriLoggerFactory, createInstanceLogger, createKoriSystemLogger } from '../../logging/index.js';
 import { type KoriPlugin } from '../../plugin/index.js';
 import { type KoriRequestSchemaBase } from '../../request-schema/index.js';
 import { type KoriResponseSchemaBase } from '../../response-schema/index.js';
@@ -54,6 +61,10 @@ type KoriInternalShared = {
   instanceLogger: KoriLogger;
   /** Handler for unmatched routes */
   onRouteNotFound: KoriRouteNotFoundHandler;
+  /** Builds the body of every built-in error response */
+  buildErrorBody: KoriErrorBodyBuilder;
+  /** What a response validation failure does when no handler returns a response */
+  responseValidation: KoriResponseValidationMode;
 };
 
 /**
@@ -212,6 +223,7 @@ function createKoriInternal<
           responseValidator: _responseValidator,
           instanceOnRequestValidationFailure: _instanceOnRequestValidationFailure,
           instanceOnResponseValidationFailure: _instanceOnResponseValidationFailure,
+          responseValidation: _shared.responseValidation,
         },
         routeOptions: {
           requestSchema: routeOptions.requestSchema,
@@ -324,6 +336,7 @@ function createKoriInternal<
         loggerFactory: _shared.loggerFactory,
         instanceLogger: _shared.instanceLogger,
         onRouteNotFound: _shared.onRouteNotFound,
+        buildErrorBody: _shared.buildErrorBody,
       });
     },
 
@@ -361,9 +374,19 @@ export function createKoriRoot<
 >(options?: CreateKoriOptions<ReqV, ResV>): Kori<KoriEnvironment, KoriRequest, KoriResponse, ReqV, ResV> {
   const routeMatcher = options?.routeMatcher ?? createHonoRouteMatcher();
   const loggerFactory = options?.loggerFactory ?? createKoriLoggerFactory(options?.loggerOptions);
-  const onRouteNotFound = options?.onRouteNotFound ?? createDefaultRouteNotFoundHandler();
+  const responseValidation = options?.responseValidation ?? 'strict';
+  if (responseValidation !== 'strict' && responseValidation !== 'log') {
+    throw new KoriError(`Invalid responseValidation option: ${String(responseValidation)}. Use 'strict' or 'log'.`, {
+      code: KoriErrorCode.VALIDATION_CONFIG_ERROR,
+    });
+  }
 
   const instanceLogger = createInstanceLogger(loggerFactory);
+  const buildErrorBody = createKoriErrorBodyBuilder({
+    formatter: options?.errorBody,
+    logger: createKoriSystemLogger({ baseLogger: instanceLogger }),
+  });
+  const onRouteNotFound = options?.onRouteNotFound ?? createDefaultRouteNotFoundHandler({ buildErrorBody });
   const routeRegistry = createRouteRegistry();
 
   // Create shared state with placeholder root (circular reference resolved below)
@@ -373,6 +396,8 @@ export function createKoriRoot<
     loggerFactory,
     instanceLogger,
     onRouteNotFound,
+    buildErrorBody,
+    responseValidation,
   } as unknown as KoriInternalShared;
 
   // Create root instance with shared state

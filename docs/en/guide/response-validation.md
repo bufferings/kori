@@ -158,17 +158,41 @@ app.delete('/users/:id', {
 
 ## Error Handling
 
-Response validation errors are handled differently from request validation errors. By default, validation failures are logged but don't affect the response sent to the client.
+A response that does not match its declared schema is a bug in the handler. By default, Kori does not send it.
 
 ### Default Behavior
 
-When response validation fails:
+When response validation fails and no failure handler (see below) returns a response, Kori, in every environment:
 
-- A warning is logged to the application logs
-- The original response is sent to the client unchanged
-- No error is thrown to the client
+- logs the failure at error level, with the method, the path template, the status code, and the reason
+- discards the handler's response, including every header it set (cookies, `cache-control`, `location`, custom headers)
+- answers `500` with `ctx.res.internalError({ message: 'Response validation failed' })`:
 
-This ensures that response validation issues don't break your API for end users.
+```json
+{
+  "error": {
+    "type": "INTERNAL_SERVER_ERROR",
+    "message": "Response validation failed"
+  }
+}
+```
+
+The body follows your [`errorBody`](./error-handling.md#your-own-error-format) formatter if you set one. The 500 itself is not validated against the response schema, and `onError` hooks do not run for it.
+
+A response fails validation when its body does not match the schema for its status code, and also when its status code is not declared at all (no exact code, no `4XX`-style range, and no `default` entry). Declare every status a route can return, including error statuses such as `404` or `409`, or add a `default` entry.
+
+### Log Mode
+
+To send the handler's original response unchanged when validation fails, set `responseValidation: 'log'`. Kori then logs the failure at warn level and sends the response as the handler built it:
+
+```typescript
+const app = createKori({
+  ...enableStdResponseValidation(),
+  responseValidation: 'log', // default: 'strict'
+});
+```
+
+In log mode the client receives a response that breaks your contract, including fields the schema would have stripped. Use it only while you migrate an existing API.
 
 ### Custom Error Handlers
 
@@ -209,7 +233,7 @@ const app = createKori({
     // Global response validation error handling
     ctx.log().error('Response validation failed globally', { error });
 
-    // Return nothing to fall through to the default behavior (log, send the original response)
+    // Return nothing to fall through to the default behavior (500, or the original response in log mode)
   },
 });
 ```
@@ -220,9 +244,9 @@ Response validation error handlers follow the same priority as request validatio
 
 1. Route-level handler (if provided)
 2. Instance-level handler (if provided)
-3. Default behavior (log warning, send original response)
+3. Default behavior (`500` by default; the original response with `responseValidation: 'log'`)
 
-Each handler can choose to handle the error or pass it to the next handler by not returning a response. A route-level handler that returns nothing therefore falls through to the instance-level handler, not straight to the original response. This allows specific handlers to only deal with certain error types.
+Each handler can choose to handle the error or pass it to the next handler by not returning a response. A route-level handler that returns nothing therefore falls through to the instance-level handler, not straight to the default. A handler that returns a response wins in both modes. This allows specific handlers to only deal with certain error types.
 
 ## Stream Response Handling
 

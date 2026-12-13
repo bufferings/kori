@@ -5,6 +5,7 @@ import {
   createKoriRequest,
   createKoriResponse,
   executeInstanceDeferredCallbacks,
+  type KoriErrorBodyBuilder,
   type KoriResponse,
 } from '../../context/index.js';
 import { type KoriFetchHandler } from '../../fetch-handler/index.js';
@@ -40,6 +41,7 @@ function stripBody(response: Response): Response {
  * @param options.instanceLogger - Logger for instance-level operations
  * @param options.routeRegistry - Registry containing route handlers
  * @param options.onRouteNotFound - Handler for unmatched routes
+ * @param options.buildErrorBody - Builds the body of built-in error responses
  * @returns Fetch handler with onStart lifecycle method
  *
  * @internal
@@ -51,6 +53,7 @@ export function createFetchHandler({
   instanceLogger,
   routeRegistry,
   onRouteNotFound,
+  buildErrorBody,
 }: {
   compiledRouteMatcher: KoriCompiledRouteMatcher;
   allStartHooks: KoriOnStartHookAny[];
@@ -58,6 +61,7 @@ export function createFetchHandler({
   instanceLogger: KoriLogger;
   routeRegistry: KoriRouteRegistry;
   onRouteNotFound: KoriRouteNotFoundHandler;
+  buildErrorBody?: KoriErrorBodyBuilder;
 }): KoriFetchHandler {
   let instanceCtx = createKoriInstanceContext({ env: createKoriEnvironment(), instanceLogger });
 
@@ -93,7 +97,7 @@ export function createFetchHandler({
           pathParams: routeMatch.pathParams,
           pathTemplate: routeRecord.path,
         }),
-        res: createKoriResponse(),
+        res: createKoriResponse({ buildErrorBody }),
         loggerFactory,
       });
 
