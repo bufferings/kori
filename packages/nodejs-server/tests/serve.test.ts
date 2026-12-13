@@ -4,7 +4,7 @@ import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 
 import { createKori, type Logger } from '@korix/kori';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { serve, type NodeServer } from '../src/index.js';
 
@@ -145,6 +145,28 @@ describe('serve()', () => {
     await s.close();
     expect(closes).toBe(1);
     expect(process.listenerCount('SIGUSR2')).toBe(before);
+  });
+
+  test('a close that fails after a signal is logged and sets process.exitCode (no unhandled rejection)', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const previous = process.exitCode;
+    const app = createKori({ logger: quiet }).onStart((ctx) => {
+      ctx.defer(() => {
+        throw new Error('closer failed');
+      });
+    });
+    app.get('/', (ctx) => ctx.res.text('ok'));
+    const s = await serve(app, { port: 0, signals: ['SIGUSR2'] });
+    process.emit('SIGUSR2');
+    await s.close().catch(() => undefined);
+    await new Promise((r) => setTimeout(r, 10));
+    try {
+      expect(process.exitCode).toBe(1);
+      expect(errors).toHaveBeenCalledWith('[nodejs-server] close after signal failed', expect.anything());
+    } finally {
+      process.exitCode = previous;
+      errors.mockRestore();
+    }
   });
 
   test('a ready() that rejects makes serve() reject before listening', async () => {

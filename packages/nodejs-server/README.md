@@ -42,3 +42,9 @@ Returns `{ options, currentLog, annotate }`. Spread `options` (`logger` and `wra
 ## License
 
 MIT
+
+## Shutdown and long-lived responses
+
+`close()` (and the first SIGINT/SIGTERM) waits for in-flight responses. A response that never ends (an endless stream or SSE)
+keeps it waiting: end such streams from an `onStart` closer, or send the signal a second time, which Node then handles with its
+default behaviour (exit). If closing fails after a signal, the error is logged and `process.exitCode` is set to 1.

@@ -45,18 +45,27 @@ export async function serve(app: { ready(): Promise<KoriServer> }, options: Serv
       server.once('error', reject);
       server.listen(options.port ?? 3000, options.hostname, () => {
         server.off('error', reject);
+        // later server errors (e.g. a socket error) are logged, not thrown
+        // eslint-disable-next-line no-console -- no app logger at this level; stderr is the right place
+        server.on('error', (error) => console.error('[nodejs-server] server error', error));
         resolve();
       });
     });
   } catch (error) {
-    await kori.close();
+    await kori.close().catch(() => undefined); // the listen error is the one to report
     throw error;
   }
   const address = server.address() as AddressInfo;
   const info = { port: address.port, hostname: options.hostname ?? address.address };
 
   const signals = options.signals === false ? [] : (options.signals ?? ['SIGINT', 'SIGTERM']);
-  const onSignal = (): void => void close();
+  // A failing close after a signal is logged and sets the exit code; it is never an unhandled rejection.
+  const onSignal = (): void =>
+    void close().catch((error: unknown) => {
+      // eslint-disable-next-line no-console -- no app logger at this level; stderr is the right place
+      console.error('[nodejs-server] close after signal failed', error);
+      process.exitCode = 1;
+    });
   let closed: Promise<void> | undefined;
   const close = (): Promise<void> =>
     (closed ??= (async () => {
