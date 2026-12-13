@@ -1,7 +1,8 @@
 {
   "name": "@korix/std-schema-adapter",
   "version": "0.4.0",
-  "description": "Standard Schema adapter for Kori framework",
+  "private": true,
+  "description": "Standard Schema adapter for Kori framework (private during the PLAN-Zprime rewrite; see REWRITE.md)",
   "type": "module",
   "author": "mitz (@bufferings)",
   "license": "MIT",

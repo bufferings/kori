@@ -37,7 +37,23 @@ const RESERVED = new Set(`${BUILT_INS} validatedBody validatedQuery validatedPar
 const EMPTY = Object.freeze({});
 const DONE: Promise<unknown> = Promise.resolve(); // shared 'after' when a request registered no defers
 const parseJson = (t: string): unknown => JSON.parse(t);
+const none = () => undefined;
 const PATHNAME = /^[^:]+:\/\/[^/?#]*([^?#]+)?/; // a Request's url is already normalised
+/** application/json or any type/subtype+json, parameters allowed. */
+const isJson = (type: string | null) => /^(?:application\/json|[^/;\s]+\/[^;\s]+\+json)\s*(?:;|$)/i.test(type ?? '');
+/** For a rebuilt body: content-length is dropped so it is recomputed. */
+const withoutLength = (h: Headers) => new Headers([...h].filter(([k]) => k !== 'content-length'));
+const unsupported = () => Promise.reject(new HttpError(415, 'Unsupported Media Type'));
+/** A user-supplied error answer (errors[...], options.notFound); if it throws, the default 500 (logged). */
+const guarded = async (fn: () => MaybePromise<Response>, log: () => Logger): Promise<Response> => {
+  try {
+    return await fn();
+  } catch (e) {
+    log().error('error handler failed', { error: describeError(e) });
+    return res.internalError();
+  }
+};
+const describeError = (e: unknown) => (e instanceof Error ? (e.stack ?? e.message) : String(e));
 
 // Statuses declared by a step, for OpenAPI: withResponses(requireUser, { '401': ErrorBody })
 const RESPONSES = Symbol('kori.responses');
@@ -125,7 +141,7 @@ export async function startApp(root: Root): Promise<KoriServer> {
       if (!isAdd(out, 'env') && out !== undefined) {
         throw stepError(n.op, ' returned neither ctx.withEnv(...) nor nothing');
       }
-      const clash = out && Object.keys(out.value).find((k) => k in env);
+      const clash = out && Object.keys(out.value).find((k) => Object.hasOwn(env, k));
       if (clash) {
         throw stepError(n.op, `: env key "${clash}" already provided in this chain`);
       }
@@ -218,23 +234,27 @@ async function handle(raw: Request, rt: Runtime): Promise<{ response: Response; 
   if (!params) {
     const message = 'Malformed percent-encoding in path';
     const error = new KoriValidationError('params', [{ message }]);
-    return { response: await (errors?.[400]?.(error, raw) ?? res.badRequest(message)), after: DONE };
+    const response = await guarded(() => errors?.[400]?.(error, raw) ?? res.badRequest(message), getLog);
+    return { response: headless(isHead, response), after: DONE };
   }
   // unmatched requests run the chain of the value that registered notFound(), if any
   const route = found.route ?? rt.notFound;
   if (!route) {
     const nf = errors?.[404] ?? rt.options.notFound;
-    return { response: headless(isHead, nf ? await nf(raw) : res.notFound()), after: DONE };
+    return { response: headless(isHead, await guarded(() => (nf ? nf(raw) : res.notFound()), getLog)), after: DONE };
   }
 
-  let bodyP: Promise<string> | undefined; // the body is read once; bodyJson/bodyText/validation share it
-  let cached: string | undefined;
-  const bodyText = () => (bodyP ??= raw.text().then((t) => (cached = t)));
+  // The body is read once, as bytes; bodyJson/bodyText/validation share it.
+  let textP: Promise<string> | undefined;
+  let bytes: ArrayBuffer | undefined;
+  const bodyText = () => (textP ??= raw.arrayBuffer().then((b) => new TextDecoder().decode((bytes = b))));
+  const bodyJson = () => (isJson(raw.headers.get('content-type')) ? bodyText().then(parseJson) : unsupported());
   const queries = () =>
     Object.fromEntries([...new Set(getUrl().searchParams.keys())].map((k) => [k, getUrl().searchParams.getAll(k)]));
   const req: Record<string, unknown> = {
-    // after the body was read, a fresh Request rebuilt from the cached text (its body can be read again)
-    raw: () => (raw.bodyUsed && cached !== undefined ? new Request(raw, { body: cached }) : raw),
+    // after the body was read, a fresh Request rebuilt from the cached bytes (its body can be read again);
+    // while the read is still in flight, the original (whose body is already being consumed)
+    raw: () => (raw.bodyUsed && bytes ? new Request(raw, { body: bytes, headers: withoutLength(raw.headers) }) : raw),
     url: getUrl,
     method: () => raw.method,
     path: () => safeDecode(pathname),
@@ -245,7 +265,7 @@ async function handle(raw: Request, rt: Runtime): Promise<{ response: Response; 
     queries,
     header: (n: string) => raw.headers.get(n) ?? undefined,
     headers: () => raw.headers,
-    bodyJson: () => bodyText().then(parseJson),
+    bodyJson,
     bodyText,
   };
   const { requestSchema: schema, responseSchema, handler } = route.rec.spec;
@@ -265,8 +285,10 @@ async function handle(raw: Request, rt: Runtime): Promise<{ response: Response; 
       req.validatedQuery = await validate(schema.query, q, 'query');
     }
     if (schema?.body) {
-      const invalid = () => Promise.reject(new KoriValidationError('body', [{ message: 'Body is not valid JSON' }]));
-      const json = await bodyText().then(parseJson).catch(invalid);
+      const invalid = (e: unknown) => {
+        throw e instanceof HttpError ? e : new KoriValidationError('body', [{ message: 'Body is not valid JSON' }]);
+      };
+      const json = await bodyJson().catch(invalid);
       req.validatedBody = await validate(schema.body, json, 'body');
     }
     const out = await handler(ctxAt(route.env));
@@ -275,7 +297,7 @@ async function handle(raw: Request, rt: Runtime): Promise<{ response: Response; 
       throw new KoriError(`Kori: handler for ${where} did not return a Response`);
     }
     const strict = (rt.options.responseValidation ?? 'strict') === 'strict';
-    return responseSchema && strict ? checkResponse(out, responseSchema, where) : out;
+    return responseSchema && strict ? checkResponse(out, responseSchema, where, isHead) : out;
   };
 
   // The chain, in written order. An error is turned into a Response where it is thrown, by the onErrors written
@@ -294,7 +316,7 @@ async function handle(raw: Request, rt: Runtime): Promise<{ response: Response; 
         error = e;
       }
     }
-    return fallback(error, getLog(), errors, raw);
+    return fallback(error, getLog, errors, raw);
   };
   const run = async (i: number): Promise<Response> => {
     const link = chain[i];
@@ -324,7 +346,7 @@ async function handle(raw: Request, rt: Runtime): Promise<{ response: Response; 
       for (const k of out ? Object.keys(out.value) : []) {
         const clash = RESERVED.has(k)
           ? `withReq key "${k}" shadows a built-in request member`
-          : k in req && `request key "${k}" already provided in this chain`;
+          : Object.hasOwn(req, k) && `request key "${k}" already provided in this chain`;
         if (clash) {
           throw stepError(op, `: ${clash}`);
         }
@@ -350,28 +372,28 @@ const headless = (isHead: boolean, r: Response) =>
 
 // Runtime response check. reply() remembers its body so it need not be re-parsed.
 const REPLIED = new WeakMap<Response, unknown>();
-async function checkResponse(out: Response, rs: Record<string, StandardSchema>, where: string): Promise<Response> {
+// Status always; the body only when it is JSON. No body is checked as `undefined` (fails a schema that needs one),
+// except on statuses that never carry one and for HEAD.
+async function checkResponse(out: Response, rs: Record<string, StandardSchema>, where: string, isHead: boolean) {
   const schema = rs[String(out.status)];
   if (!schema) {
     throw new KoriError(`Kori: ${where} answered ${out.status}, which its responseSchema does not declare`);
   }
-  if (out.body === null) {
+  const bodiless = out.body === null;
+  if (bodiless ? isHead || [204, 205, 304].includes(out.status) : !isJson(out.headers.get('content-type'))) {
     return out;
   }
   const replied = REPLIED.has(out);
-  const body: unknown = replied
-    ? REPLIED.get(out)
-    : await out
-        .clone()
-        .json()
-        .catch(() => undefined);
+  const body: unknown = bodiless ? undefined : replied ? REPLIED.get(out) : await out.clone().json().catch(none);
   const r = await schema['~standard'].validate(body);
   if (r.issues) {
-    throw new KoriError(`Kori: ${where}: ${out.status} body does not match its responseSchema`);
+    throw new KoriError(`Kori: ${where}: ${out.status} ${bodiless ? 'missing body' : 'body'} fails its responseSchema`);
   }
-  const text = JSON.stringify(r.value);
-  // output unchanged: send the original Response
-  return replied && text === JSON.stringify(body) ? out : new Response(text, out);
+  if (bodiless || (replied && JSON.stringify(r.value) === JSON.stringify(body))) {
+    return out; // output unchanged: send the original Response
+  }
+  const init = { status: out.status, statusText: out.statusText, headers: withoutLength(out.headers) };
+  return new Response(JSON.stringify(r.value), init);
 }
 /** The schema output, as a validated* member of ctx.req. */
 async function validate(s: StandardSchema, value: unknown, where: 'body' | 'query' | 'params') {
@@ -381,15 +403,17 @@ async function validate(s: StandardSchema, value: unknown, where: 'body' | 'quer
   }
   return () => r.value;
 }
-async function fallback(error: unknown, log: Logger, errors: KoriOptions['errors'], raw: Request): Promise<Response> {
-  if (error instanceof KoriValidationError && errors?.[400]) {
-    return errors[400](error, raw);
+async function fallback(error: unknown, log: () => Logger, errors: KoriOptions['errors'], raw: Request) {
+  const on400 = errors?.[400];
+  if (error instanceof KoriValidationError && on400) {
+    return guarded(() => on400(error, raw), log);
   }
   if (error instanceof HttpError) {
     return Response.json({ error: error.message, ...error.details }, { status: error.status });
   }
-  log.error('unhandled error', { error: error instanceof Error ? (error.stack ?? error.message) : String(error) });
-  return errors?.[500] ? errors[500](error, raw) : res.internalError();
+  log().error('unhandled error', { error: describeError(error) });
+  const on500 = errors?.[500];
+  return on500 ? guarded(() => on500(error, raw), log) : res.internalError();
 }
 const safeDecode = (s: string) => {
   try {
