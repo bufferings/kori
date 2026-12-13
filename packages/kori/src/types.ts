@@ -13,7 +13,7 @@ import {
   type StepRet,
   type UseCheck,
 } from './checks.js';
-import { type KoriValidationError } from './errors.js';
+import { type KoriValidationError, type KoriValidationIssue } from './errors.js';
 
 export type MaybePromise<T> = T | Promise<T>;
 /** Any function. Used where only identity matters (step lists, `withResponses`). */
@@ -50,6 +50,11 @@ export type StandardSchema<I = unknown, O = I> = {
   };
 };
 export type SchemaOut<S> = S extends StandardSchema<unknown, infer O> ? O : never;
+
+// ---- validator: core only types schemas; a validator package runs them (@korix/std-schema-adapter)
+export type KoriValidationResult = { ok: true; value: unknown } | { ok: false; issues: readonly KoriValidationIssue[] };
+/** Runs a schema. Request params/query/body and response bodies all go through it. */
+export type KoriValidator = { validate(schema: StandardSchema, value: unknown): Promise<KoriValidationResult> };
 
 // ---- request: built-in members. Their names are RESERVED: withReq may not shadow them.
 export type KoriRequest<Params = {}> = {
@@ -241,6 +246,8 @@ export type KoriServer = {
 };
 
 export type KoriOptions = {
+  /** Runs requestSchema and responseSchema. Required (checked at ready()) when a route has any schema to run. */
+  validator?: KoriValidator;
   logger?: LoggerFactory;
   /** App-wide wrapper around each request (e.g. AsyncLocalStorage.run). Cannot change ctx or its types. */
   wrapRequest?: (request: Request, run: () => Promise<Response>) => Promise<Response>;
@@ -257,6 +264,10 @@ export type KoriOptions = {
     404?: (request: Request) => MaybePromise<Response>;
     500?: (error: unknown, request: Request) => MaybePromise<Response>;
   };
-  /** responseSchema at runtime: 'strict' (default) checks the status, and the body when it is JSON; 'off' only types them. */
-  responseValidation?: 'strict' | 'off';
+  /**
+   * responseSchema at runtime: 'strict' (default) checks the status, and the body when it is JSON (a mismatch is a 500);
+   * 'log' checks the same but only logs a mismatch (error level) and always sends the handler's response unchanged;
+   * 'off' only types them.
+   */
+  responseValidation?: 'strict' | 'log' | 'off';
 };

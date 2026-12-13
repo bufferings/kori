@@ -133,7 +133,15 @@ export async function startApp(root: Root): Promise<KoriServer> {
     };
   });
 
-  // 2. onStart: only used values, parent before child; each value its own env (env per position).
+  // 2. Core only types schemas: running them needs a validator (with 'off', response schemas are never run).
+  const off = options.responseValidation === 'off';
+  const schemas = (r: RouteInfo) => [r.requestSchema, ...(off ? [] : [r.responseSchema, r.stepResponses])];
+  const r = !options.validator && routes.find((x) => schemas(x).some((s) => Object.values(s ?? {}).some(Boolean)));
+  if (r) {
+    throw new KoriError(`Kori: ${r.method} ${r.path} needs createKori({ validator: stdSchemaValidator() })`);
+  }
+
+  // 3. onStart: only used values, parent before child; each value its own env (env per position).
   const envs = new Map<Node, object>();
   const envAt = (n: Node | undefined): object => (n ? (envs.get(n) ?? envAt(n.parent)) : EMPTY);
   const closers: (() => MaybePromise<void>)[] = [];
@@ -284,24 +292,24 @@ async function handle(raw: Request, rt: Runtime): Promise<{ response: Response; 
   // After every step: validate (params, query, body), then the handler.
   const endpoint = async (): Promise<Response> => {
     if (schema?.params) {
-      req.validatedParams = await validate(schema.params, { ...params }, 'params');
+      req.validatedParams = await validate(rt, schema.params, { ...params }, 'params');
     }
     if (schema?.query) {
       // a key given once is a string, given several times a string[]
       const q = Object.fromEntries(Object.entries(queries()).map(([k, v]) => [k, v.length === 1 ? v[0] : v]));
-      req.validatedQuery = await validate(schema.query, q, 'query');
+      req.validatedQuery = await validate(rt, schema.query, q, 'query');
     }
     if (schema?.body) {
       const json = await bodyJson();
-      req.validatedBody = await validate(schema.body, json, 'body');
+      req.validatedBody = await validate(rt, schema.body, json, 'body');
     }
     const out = await handler(ctxAt(route.env));
     const where = `${route.rec.method} ${route.rec.path}`;
     if (!(out instanceof Response)) {
       throw new KoriError(`Kori: handler for ${where} did not return a Response`);
     }
-    const strict = (rt.options.responseValidation ?? 'strict') === 'strict';
-    return responseSchema && strict ? checkResponse(out, responseSchema, where, isHead) : out;
+    const off = rt.options.responseValidation === 'off';
+    return responseSchema && !off ? checkResponse(out, responseSchema, { where, isHead, rt, log: getLog }) : out;
   };
 
   // The chain, in written order. An error is turned into a Response where it is thrown, by the onErrors written
@@ -376,34 +384,45 @@ const headless = (isHead: boolean, r: Response) =>
 
 // Runtime response check. reply() remembers its body so it need not be re-parsed.
 const REPLIED = new WeakMap<Response, unknown>();
+type Check = { where: string; isHead: boolean; rt: Runtime; log: () => Logger };
 // Status always; the body only when it is JSON. No body is checked as `undefined` (fails a schema that needs one),
-// except on statuses that never carry one and for HEAD.
-async function checkResponse(out: Response, rs: Record<string, StandardSchema>, where: string, isHead: boolean) {
+// except on statuses that never carry one and for HEAD. 'strict': a mismatch throws (500), a valid body is sent as the
+// schema output. 'log': a mismatch is logged, and the handler's response is always sent unchanged.
+async function checkResponse(out: Response, rs: Record<string, StandardSchema>, c: Check): Promise<Response> {
+  const strict = c.rt.options.responseValidation !== 'log';
+  const fail = (what: string, issues: unknown = [{ message: what.trim() }]) => {
+    const msg = `Kori: ${c.where}${what}`;
+    if (strict) {
+      throw new KoriError(msg);
+    }
+    c.log().error(msg, { route: c.where, status: out.status, issues });
+    return out;
+  };
   const schema = rs[String(out.status)];
   if (!schema) {
-    throw new KoriError(`Kori: ${where} answered ${out.status}, which its responseSchema does not declare`);
+    return fail(` answered ${out.status}, which its responseSchema does not declare`);
   }
   const bodiless = out.body === null;
-  if (bodiless ? isHead || [204, 205, 304].includes(out.status) : !isJson(out.headers.get('content-type'))) {
+  if (bodiless ? c.isHead || [204, 205, 304].includes(out.status) : !isJson(out.headers.get('content-type'))) {
     return out;
   }
   const replied = REPLIED.has(out);
   const body: unknown = bodiless ? undefined : replied ? REPLIED.get(out) : await out.clone().json().catch(none);
-  const r = await schema['~standard'].validate(body);
-  if (r.issues) {
-    throw new KoriError(`Kori: ${where}: ${out.status} ${bodiless ? 'missing body' : 'body'} fails its responseSchema`);
+  const r = await c.rt.options.validator?.validate(schema, body); // ready() made sure there is a validator
+  if (!r?.ok) {
+    return fail(`: ${out.status} ${bodiless ? 'missing body' : 'body'} fails its responseSchema`, r?.issues);
   }
-  if (bodiless || (replied && JSON.stringify(r.value) === JSON.stringify(body))) {
+  if (!strict || bodiless || (replied && JSON.stringify(r.value) === JSON.stringify(body))) {
     return out; // output unchanged: send the original Response
   }
   const init = { status: out.status, statusText: out.statusText, headers: withoutLength(out.headers) };
   return new Response(JSON.stringify(r.value), init);
 }
 /** The schema output, as a validated* member of ctx.req. */
-async function validate(s: StandardSchema, value: unknown, where: 'body' | 'query' | 'params') {
-  const r = await s['~standard'].validate(value);
-  if (r.issues) {
-    throw new KoriValidationError(where, r.issues);
+async function validate(rt: Runtime, s: StandardSchema, value: unknown, where: 'body' | 'query' | 'params') {
+  const r = await rt.options.validator?.validate(s, value); // ready() made sure there is a validator
+  if (!r?.ok) {
+    throw new KoriValidationError(where, r?.issues ?? []);
   }
   return () => r.value;
 }

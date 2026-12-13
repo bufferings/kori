@@ -21,7 +21,6 @@
     "bench/**",
     // Rewrite pending (PLAN-Zprime): these packages still use the old core API and are rebuilt in later PRs.
     // Their package.json scripts skip build/typecheck/lint/test until then. Remove each line with its PR.
-    "packages/std-schema-adapter/**", // PR 3
     "packages/openapi-plugin/**", // PR 5
     "packages/std-schema-openapi-plugin/**", // PR 5
     "packages/openapi-swagger-ui-plugin/**", // PR 6

@@ -10,6 +10,12 @@ These packages are marked `"private": true` (their `description` says so) and mu
 - `@korix/openapi-swagger-ui-plugin`
 - `@korix/nodejs-server`
 
+Packages are rebuilt on the new core one PR at a time; until its PR, a package's scripts skip build/typecheck/lint/test
+and oxlint ignores it. Rebuilt so far (scripts and lint back on, still private):
+
+- `@korix/kori` (PR 2)
+- `@korix/std-schema-adapter` (PR 3: `stdSchemaValidator()` for `createKori({ validator })`)
+
 `@korix/example`, `@korix/script` and `@korix/eslint-config` were private before the rewrite and stay private.
 
 Why nothing is published: `changeset publish` (run by `.github/workflows/release.yml`) only publishes packages whose

@@ -15,12 +15,15 @@ export class HttpError extends Error {
   }
 }
 
+/** One validation problem, as a validator reports it (path: where in the value, e.g. ['items', 0, 'id']). */
+export type KoriValidationIssue = { readonly message: string; readonly path?: readonly (string | number)[] };
+
 /** Thrown when requestSchema validation fails. Unless an onError answers first, becomes 400 `{ error, in, issues }`. */
 export class KoriValidationError extends HttpError {
   override name = 'KoriValidationError';
   readonly in: 'body' | 'query' | 'params';
-  readonly issues: readonly { readonly message: string }[];
-  constructor(where: 'body' | 'query' | 'params', issues: readonly { readonly message: string }[]) {
+  readonly issues: readonly KoriValidationIssue[];
+  constructor(where: 'body' | 'query' | 'params', issues: readonly KoriValidationIssue[]) {
     super(400, `Invalid ${where}`, { in: where, issues });
     this.in = where;
     this.issues = issues;
