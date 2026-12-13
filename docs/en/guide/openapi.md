@@ -23,26 +23,24 @@ See [Standard JSON Schema](https://standardschema.dev/json-schema#what-schema-li
 
 ## Setup
 
-Install the OpenAPI integration plugins:
+OpenAPI generation is built into `@korix/kori`. Install the Swagger UI plugin to serve interactive documentation:
 
 ```bash
-npm install @korix/std-schema-openapi-plugin @korix/openapi-swagger-ui-plugin
+npm install @korix/openapi-swagger-ui-plugin
 ```
 
 Add two plugins to your Kori application:
 
 ```typescript
-import { createKori } from '@korix/kori';
-import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
 import {
+  createKori,
   stdRequestSchema,
   stdResponseSchema,
   enableStdRequestValidation,
-} from '@korix/std-schema-adapter';
-import {
   stdSchemaOpenApiPlugin,
   openApiMeta,
-} from '@korix/std-schema-openapi-plugin';
+} from '@korix/kori';
+import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
 
 const app = createKori({
   ...enableStdRequestValidation(),
@@ -177,7 +175,7 @@ app.get('/products/:id', {
 Document different response scenarios:
 
 ```typescript
-import { stdResponseSchema } from '@korix/std-schema-adapter';
+import { stdResponseSchema } from '@korix/kori';
 
 const ProductSchema = z.object({
   id: z.number(),
@@ -380,13 +378,14 @@ The same schema powers both validation and documentation, eliminating the possib
 You can generate OpenAPI documentation without runtime validation. This is useful when you want API documentation but handle validation differently:
 
 ```typescript
-import { createKori } from '@korix/kori';
-import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
-import { stdRequestSchema, stdResponseSchema } from '@korix/std-schema-adapter';
 import {
+  createKori,
+  stdRequestSchema,
+  stdResponseSchema,
   stdSchemaOpenApiPlugin,
   openApiMeta,
-} from '@korix/std-schema-openapi-plugin';
+} from '@korix/kori';
+import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
 import { z } from 'zod';
 
 // No requestValidator or responseValidator

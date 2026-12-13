@@ -23,26 +23,24 @@
 
 ## セットアップ
 
-OpenAPI統合プラグインをインストール：
+OpenAPI生成は`@korix/kori`に組み込まれています。インタラクティブなドキュメントを提供するためにSwagger UIプラグインをインストール：
 
 ```bash
-npm install @korix/std-schema-openapi-plugin @korix/openapi-swagger-ui-plugin
+npm install @korix/openapi-swagger-ui-plugin
 ```
 
 Koriアプリケーションに2つのプラグインを追加：
 
 ```typescript
-import { createKori } from '@korix/kori';
-import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
 import {
+  createKori,
   stdRequestSchema,
   stdResponseSchema,
   enableStdRequestValidation,
-} from '@korix/std-schema-adapter';
-import {
   stdSchemaOpenApiPlugin,
   openApiMeta,
-} from '@korix/std-schema-openapi-plugin';
+} from '@korix/kori';
+import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
 
 const app = createKori({
   ...enableStdRequestValidation(),
@@ -177,7 +175,7 @@ app.get('/products/:id', {
 さまざまなレスポンスシナリオをドキュメント化：
 
 ```typescript
-import { stdResponseSchema } from '@korix/std-schema-adapter';
+import { stdResponseSchema } from '@korix/kori';
 
 const ProductSchema = z.object({
   id: z.number(),
@@ -380,13 +378,14 @@ OpenAPIドキュメントは既存のバリデーションとシームレスに�
 ランタイムバリデーションなしでOpenAPIドキュメントを生成できます。これは、APIドキュメントが必要だが、バリデーションを異なって処理したい場合に有用です：
 
 ```typescript
-import { createKori } from '@korix/kori';
-import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
-import { stdRequestSchema, stdResponseSchema } from '@korix/std-schema-adapter';
 import {
+  createKori,
+  stdRequestSchema,
+  stdResponseSchema,
   stdSchemaOpenApiPlugin,
   openApiMeta,
-} from '@korix/std-schema-openapi-plugin';
+} from '@korix/kori';
+import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
 import { z } from 'zod';
 
 // requestValidatorまたはresponseValidatorなし

@@ -42,11 +42,11 @@ app.get('/status', (ctx) => {
 Define schemas once, get validation and types automatically:
 
 ```typescript
-import { createKori } from '@korix/kori';
 import {
+  createKori,
   stdRequestSchema,
   enableStdRequestValidation,
-} from '@korix/std-schema-adapter';
+} from '@korix/kori';
 import { z } from 'zod';
 
 const app = createKori({
@@ -73,14 +73,14 @@ app.post('/users', {
 With the OpenAPI plugin, your validation schemas become OpenAPI documentation:
 
 ```typescript
-import { createKori } from '@korix/kori';
-import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
 import {
+  createKori,
   stdRequestSchema,
   stdResponseSchema,
   enableStdRequestAndResponseValidation,
-} from '@korix/std-schema-adapter';
-import { stdSchemaOpenApiPlugin } from '@korix/std-schema-openapi-plugin';
+  stdSchemaOpenApiPlugin,
+} from '@korix/kori';
+import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
 import { z } from 'zod';
 
 const app = createKori({

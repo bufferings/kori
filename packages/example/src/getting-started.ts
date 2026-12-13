@@ -12,11 +12,17 @@
  * Then open: http://localhost:3000
  */
 
-import { createKori, HttpStatus } from '@korix/kori';
+import {
+  createKori,
+  HttpStatus,
+  stdRequestSchema,
+  stdResponseSchema,
+  enableStdRequestValidation,
+  stdSchemaOpenApiPlugin,
+  openApiMeta,
+} from '@korix/kori';
 import { startNodejsServer } from '@korix/nodejs-server';
 import { swaggerUiPlugin } from '@korix/openapi-swagger-ui-plugin';
-import { stdRequestSchema, stdResponseSchema, enableStdRequestValidation } from '@korix/std-schema-adapter';
-import { stdSchemaOpenApiPlugin, openApiMeta } from '@korix/std-schema-openapi-plugin';
 import { z } from 'zod';
 
 // ============================================================================

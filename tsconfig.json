@@ -6,10 +6,7 @@
     { "path": "./packages/example" },
     { "path": "./packages/kori" },
     { "path": "./packages/nodejs-server" },
-    { "path": "./packages/openapi-plugin" },
     { "path": "./packages/openapi-swagger-ui-plugin" },
-    { "path": "./packages/script" },
-    { "path": "./packages/std-schema-adapter" },
-    { "path": "./packages/std-schema-openapi-plugin" }
+    { "path": "./packages/script" }
   ]
 }

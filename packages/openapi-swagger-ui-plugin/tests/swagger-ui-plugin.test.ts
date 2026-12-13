@@ -1,5 +1,4 @@
-import { createKori } from '@korix/kori';
-import { stdSchemaOpenApiPlugin } from '@korix/std-schema-openapi-plugin';
+import { createKori, stdSchemaOpenApiPlugin } from '@korix/kori';
 import { describe, test, expect } from 'vitest';
 
 import { swaggerUiPlugin } from '../src/index.js';
