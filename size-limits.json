@@ -5,7 +5,7 @@
     "max": 1000
   },
   "total": {
-    "packages": ["kori", "std-schema-adapter"],
+    "packages": ["kori", "std-schema-adapter", "openapi-plugin", "std-schema-openapi-plugin"],
     "max": 2500
   },
   "noNodeImports": ["kori"]

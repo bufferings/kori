@@ -18,6 +18,7 @@ export type RouteSpec = {
   handler: StepFn;
   requestSchema?: RequestSchema;
   responseSchema?: Record<string, StandardSchema>;
+  meta?: Readonly<Record<string, unknown>>;
 };
 export type Op =
   | StepOp

@@ -150,6 +150,15 @@ describe('ready()', () => {
     expect(route?.steps).toEqual(['onRequest(auth)']);
     expect(route?.requestHooks.map((f) => f.name)).toEqual(['auth']);
     expect(route?.where).toMatch(/ready\.test\.ts:\d+:\d+/);
+    expect(route?.meta).toEqual({});
+  });
+
+  test('routes() carries the route definition meta unchanged', async () => {
+    const app = createKori({ logger: quiet() });
+    const meta = { openapi: { summary: 'Who am I' }, owner: 'team-a' };
+    app.get('/me', { meta, handler: (ctx) => ctx.res.json({}) });
+    const server = await app.ready();
+    expect(server.routes()[0]?.meta).toBe(meta);
   });
 
   test('wrapRequest wraps each request; waitUntil gets the after-response work', async () => {

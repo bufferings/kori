@@ -4,5 +4,12 @@
     "rootDir": "."
   },
   "include": ["src/**/*", "tests/**/*"],
-  "references": [{ "path": "../kori" }]
+  "references": [
+    {
+      "path": "../kori"
+    },
+    {
+      "path": "../std-schema-adapter"
+    }
+  ]
 }
