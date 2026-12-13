@@ -41,3 +41,6 @@ docs/.vitepress/cache
 
 # tgz files
 *.tgz
+
+# bench baseline checkout (CI guards job)
+.baseline/
