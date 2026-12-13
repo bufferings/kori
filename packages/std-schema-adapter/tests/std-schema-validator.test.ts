@@ -82,6 +82,22 @@ describe('stdSchemaValidator', () => {
     });
   });
 
+  test('a thenable (e.g. a Promise from another realm) is awaited, not taken as a sync result', async () => {
+    // A Promise from another realm (vm, iframe) is not `instanceof Promise`; a plain thenable stands in for it.
+    const schemas = [
+      {
+        '~standard': {
+          version: 1,
+          vendor: 'c',
+          validate: () => ({ then: (ok: (r: unknown) => void) => ok({ issues: [{ message: 'bad' }] }) }),
+        },
+      },
+    ] as unknown as StandardSchema[];
+    for (const schema of schemas) {
+      expect(await validator.validate(schema, 0)).toEqual({ ok: false, issues: [{ message: 'bad' }] });
+    }
+  });
+
   test('an empty issues array is still a failure', async () => {
     expect(await validator.validate(custom({ issues: [] }), 0)).toEqual({ ok: false, issues: [] });
   });

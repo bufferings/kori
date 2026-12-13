@@ -230,6 +230,23 @@ describe("responseValidation: 'log'", () => {
     expect(errorsOf(lines)).toEqual([]);
   });
 
+  test('a response validator that throws is logged in log mode and the original response is sent', async () => {
+    const mem = memoryLogger();
+    const throwing: KoriValidator = {
+      validate: (schema, value) =>
+        value === 'request' ? testValidator.validate(schema, value) : Promise.reject(new Error('validator broke')),
+    };
+    const make = (mode: 'strict' | 'log') =>
+      createKori({ logger: mem.factory, validator: throwing, responseValidation: mode }).get('/t', {
+        responseSchema: { '200': z.object({ a: z.number() }) },
+        handler: (ctx) => ctx.res.json({ a: 1 }),
+      });
+    const logged = await (await make('log').ready()).fetch(req('/t'));
+    expect([logged.status, await logged.text()]).toEqual([200, '{"a":1}']);
+    expect(errorsOf(mem.lines)[0]).toMatchObject({ data: { route: 'GET /t', status: 200 } });
+    expect((await (await make('strict').ready()).fetch(req('/t'))).status).toBe(500);
+  });
+
   test("'strict' (the default) still answers 500 for each mismatch and strips a valid body", async () => {
     const { app } = build('strict');
     const { fetch } = await app.ready();
