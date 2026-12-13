@@ -634,12 +634,15 @@ function setErrorInternal({ res, errorType, defaultMsg, status, options = {} }: 
   const { message, ...additionalFields } = options;
   // A `type` passed by the caller replaces the default type (as in the default
   // body); `status` always reflects the status actually sent.
-  const body = res.buildErrorBody({
-    type: errorType,
-    ...additionalFields,
-    message: message ?? defaultMsg,
-    status,
-  });
+  const body = res.buildErrorBody(
+    {
+      type: errorType,
+      ...additionalFields,
+      message: message ?? defaultMsg,
+      status,
+    },
+    additionalFields,
+  );
   setBodyJsonInternal({ res, body });
 }
 

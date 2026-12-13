@@ -68,6 +68,19 @@ describe('createKoriErrorBodyBuilder', () => {
     });
     expect(build(info)).toEqual(buildDefaultErrorBody(info));
   });
+
+  test('falls back and logs when reading then throws', () => {
+    const logger = createLoggerStub();
+    const body = {};
+    Object.defineProperty(body, 'then', {
+      get() {
+        throw new Error('bad getter');
+      },
+    });
+    const build = createKoriErrorBodyBuilder({ formatter: () => body, logger });
+    expect(build(info)).toEqual(buildDefaultErrorBody(info));
+    expect(logger.error).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('createKoriResponse({ buildErrorBody })', () => {
@@ -77,6 +90,24 @@ describe('createKoriResponse({ buildErrorBody })', () => {
 
     expect(res.status).toBe(408);
     expect(await res.json()).toEqual({ custom: true });
-    expect(buildErrorBody).toHaveBeenCalledWith({ status: 408, type: 'TIMEOUT', message: 'slow', details: 1 });
+    expect(buildErrorBody).toHaveBeenCalledWith(
+      { status: 408, type: 'TIMEOUT', message: 'slow', details: 1 },
+      { details: 1 },
+    );
+  });
+
+  test('the default body keeps a status field passed by the caller', async () => {
+    const res = createKoriResponse().badRequest({ message: 'bad', status: 'pending' }).build();
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: { type: 'BAD_REQUEST', message: 'bad', status: 'pending' } });
+  });
+
+  test('the formatter receives the status actually sent', () => {
+    const formatter = vi.fn(() => ({}));
+    const build = createKoriErrorBodyBuilder({ formatter });
+    createKoriResponse({ buildErrorBody: build }).badRequest({ status: 'pending' });
+
+    expect(formatter).toHaveBeenCalledWith(expect.objectContaining({ status: 400 }));
   });
 });
