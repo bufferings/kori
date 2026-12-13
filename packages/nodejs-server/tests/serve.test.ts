@@ -62,6 +62,13 @@ describe('serve()', () => {
     expect(head.body).toBe('');
   });
 
+  test('a handler returning a global Response (Response.json) works: the globals are not replaced', async () => {
+    const app = createKori({ logger: quiet }).get('/g', () => Response.json({ g: 1 }));
+    const s = await start(app);
+    const res = await fetch(`http://127.0.0.1:${s.port}/g`);
+    expect([res.status, await res.json()]).toEqual([200, { g: 1 }]);
+  });
+
   test('streams a response body', async () => {
     const release = deferred();
     const app = createKori({ logger: quiet }).get('/stream', () => {

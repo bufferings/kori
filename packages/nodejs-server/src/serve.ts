@@ -25,7 +25,9 @@ export async function serve(app: { ready(): Promise<KoriServer> }, options: Serv
   const kori = await app.ready();
   // only the Request goes to fetch: the adapter's second argument is its own bindings, not fetch's options
   const fetch = (request: Request): Promise<Response> => kori.fetch(request);
-  const server = createAdaptorServer({ fetch, hostname: options.hostname }) as Server;
+  // overrideGlobalObjects: false keeps the global Response/Request intact; @hono/node-server would otherwise replace them,
+  // so a `Response.json()` made by app code would fail the core's `instanceof Response` check (every such request a 500).
+  const server = createAdaptorServer({ fetch, hostname: options.hostname, overrideGlobalObjects: false }) as Server;
   // close() ends idle keep-alive connections; a busy one is ended once its response is done
   const busy = new Set<ServerResponse>();
   let closing = false;
