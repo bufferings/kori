@@ -1,6 +1,9 @@
 export {
   isKoriResponse,
   type KoriEnvironment,
+  type KoriErrorBodyFormatter,
+  type KoriErrorBodyInfo,
+  type KoriErrorType,
   type KoriHandlerContext,
   type KoriInstanceContext,
   type KoriRequest,
@@ -30,7 +33,7 @@ export {
   parseCookies,
   serializeCookie,
 } from './http/index.js';
-export { createKori, type CreateKoriOptions, type Kori } from './kori/index.js';
+export { createKori, type CreateKoriOptions, type Kori, type KoriResponseValidationMode } from './kori/index.js';
 export {
   createKoriLoggerFactory,
   createKoriPluginLogger,
