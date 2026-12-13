@@ -108,25 +108,42 @@ declare const DECLARES: unique symbol;
 declare const CAN: unique symbol;
 /** Phantom type of a step wrapped by withResponses(step, responses). */
 export type Declares<D> = { readonly [DECLARES]?: D };
-/** `I` over `O`: the inner declaration wins on a clash. */
+/** `I` over `O`: the inner declaration wins on a clash. One flat map, so repeated redeclaration does not nest. */
 export type Over<O, I> = [keyof I] extends [never]
   ? O
-  : [keyof I & keyof O] extends [never]
-    ? O & I
-    : Omit<O, keyof I> & I;
+  : { [K in keyof O | keyof I]: K extends keyof I ? I[K] : K extends keyof O ? O[K] : never };
 export type StatusOf<M> = Num<keyof M>;
 type Num<K> = K extends `${infer N extends number}` ? N : never;
-// Argument lists per declared status (a union of tuples, so a status picks its body type).
-type FailArgs<M> = { [K in keyof M]: [status: Num<K>, body?: SchemaIn<M[K]>] }[keyof M];
-type ReplyArgs<M> = { [K in keyof M]: [status: Num<K>, body: SchemaIn<M[K]>, headers?: HeadersInit] }[keyof M];
+// The body arguments per declared status; the body may be left out only when the schema's input accepts undefined.
+// reply: a union of argument tuples, so a status picks its body type.
+type Body<S> = undefined extends SchemaIn<S> ? [body?: SchemaIn<S>] : [body: SchemaIn<S>];
+type Bodies<M> = { [K in keyof M as Num<K>]: Body<M[K]> };
+type Rest<T> = T extends unknown[] ? T : never;
+type ReplyArgs<M> = {
+  [K in keyof M]: undefined extends SchemaIn<M[K]>
+    ? [status: Num<K>, body?: SchemaIn<M[K]>, headers?: HeadersInit]
+    : [status: Num<K>, body: SchemaIn<M[K]>, headers?: HeadersInit];
+}[keyof M];
 /**
  * Ends the request with a declared status: `fail(status, body?)` throws; the framework answers JSON `body` (no body:
  * an empty response) with that status, checked like any response. S: the declared statuses; M: their schemas.
+ * The body may be left out only when that status's schema accepts undefined.
  * A helper taking `KoriCan<409>` accepts any `ctx.can` that declares 409 (its body is checked at runtime only).
+ *
+ * `fail` throws an Error subclass: a `try/catch` around it in your own code catches it (rethrow what you do not
+ * handle). It is answered only from a step or handler; thrown from onError, onResponse or a defer it is an ordinary
+ * error. A step annotated `Ctx<...>` sees only the statuses its annotation names.
  */
 export type KoriCan<S extends number, M = never> = {
-  readonly [CAN]?: (status: S) => void;
-  fail(...args: [M] extends [never] ? [status: S, body?: any] : FailArgs<M>): never; // eslint-disable-line typescript/no-explicit-any -- a helper typed by status only takes any body
+  /** phantom: which cans fit where. Statuses contravariant, schemas covariant (none: a helper typed by status only). */
+  readonly [CAN]?: (status: S) => [M] extends [never] ? unknown : M;
+  // Generic in the status (not a union of argument tuples), so a can whose status needs a body still fits a helper
+  // typed by status only.
+  fail<K extends S>(
+    status: K,
+    // eslint-disable-next-line typescript/no-explicit-any -- a helper typed by status only takes any body
+    ...body: [M] extends [never] ? [body?: any] : Rest<Bodies<M>[K & keyof Bodies<M>]>
+  ): never;
 };
 /** Typed reply: status must be a declared key, body must match that status's schema input. */
 export type TypedRes<M> = { reply(...args: ReplyArgs<M>): Response };
@@ -187,7 +204,8 @@ export type RouteDef<E, R, Pp, B, Q, Ps, RS extends Statuses = {}, S = {}> = {
   /**
    * Per status; adds to (and overrides) the statuses its steps declare. Types `ctx.res.reply` and `ctx.can.fail`;
    * checked at runtime unless responseValidation is 'off'. With it, a status declared by neither it nor a step is an
-   * error; without it, only bodies of step-declared statuses are checked.
+   * error, also for a Response a step returns (declare that with withResponses); without it, only bodies of
+   * step-declared statuses are checked. A thrown HttpError is never checked.
    */
   responseSchema?: RS;
   handler: (ctx: Ctx<E, R & Validated<B, Q, Ps>, Pp, Over<S, RS>>) => MaybePromise<Response>;

@@ -73,7 +73,9 @@ type Declared = { [RESPONSES]?: Record<string, StandardSchema> };
 /**
  * Declares the statuses a step can answer with: on every route that runs it they are typed (`ctx.res.reply`,
  * `ctx.can.fail`) and their bodies checked like its responseSchema (which wins on a clash). Only a route with its own
- * responseSchema rejects a status nobody declares. Returns the same function.
+ * responseSchema rejects a status nobody declares, so on such a route a Response of a status no step or schema
+ * declares is a response-validation error: declare it here. A thrown HttpError is not checked.
+ * Returns a NEW function (same name); `fn` itself is unchanged and declares nothing where it is used unwrapped.
  */
 // eslint-disable-next-line typescript/no-empty-object-type -- `{}`: nothing known (a step written on its own)
 export function withResponses<D extends Statuses, E = {}, R = {}, P = {}, S = {}, T = unknown>(
@@ -82,8 +84,10 @@ export function withResponses<D extends Statuses, E = {}, R = {}, P = {}, S = {}
 ): ((ctx: Ctx<E, R, P, S>) => T) & Declares<D>;
 export function withResponses<F extends AnyFunction, D extends Statuses>(fn: F, responses: D): F & Declares<D>;
 export function withResponses(fn: AnyFunction, responses: Statuses): AnyFunction {
-  (fn as Declared)[RESPONSES] = { ...(fn as Declared)[RESPONSES], ...responses };
-  return fn;
+  const step = (...args: never[]) => fn(...args);
+  Object.defineProperty(step, 'name', { value: fn.name });
+  (step as Declared)[RESPONSES] = { ...(fn as Declared)[RESPONSES], ...responses };
+  return step;
 }
 
 const stepError = (op: StepOp, what: string) => new KoriError(`Kori: ${op.label} at ${op.where}${what}`);

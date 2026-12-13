@@ -9,10 +9,12 @@ import {
   defineKoriPlugin,
   type KoriCan,
   type KoriValidator,
+  type Over,
   withResponses,
 } from '../src/index.js';
 
 type User = { id: string };
+type Equal<X, Y> = (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2 ? true : false;
 declare const flag: boolean;
 
 function stepReturns() {
@@ -110,7 +112,10 @@ function statuses() {
     handler: (ctx) => {
       assertUnique(ctx.can, true); // right: the route declares 409
       ctx.can.fail(401, { error: 'x' }); // right: 401 is declared by requireUser
-      ctx.can.fail(409); // right: no body
+      // @ts-expect-error fail: no body, but the status's schema needs one
+      ctx.can.fail(409);
+      // @ts-expect-error reply: no body, but the status's schema needs one
+      ctx.res.reply(201);
       // @ts-expect-error fail: a status neither the route nor its steps declare
       ctx.can.fail(418);
       // @ts-expect-error fail: a body that does not match the status's schema
@@ -131,6 +136,19 @@ function statuses() {
     assertUnique(ctx.can, true); // right: 409 is declared by a step
     return ctx.res.empty();
   });
+  // the body may be left out only when the status's schema accepts undefined
+  app.get('/optional', {
+    responseSchema: { '204': z.undefined(), '404': ErrorBody.optional() },
+    handler: (ctx) => (flag ? ctx.can.fail(404) : ctx.res.reply(204)),
+  });
+  // a helper typed by status only takes any body, or none
+  const anyBody = (can: KoriCan<409>) => (flag ? can.fail(409) : can.fail(409, 1));
+  void anyBody;
+  // a helper typed with schemas takes a can whose schema for that status is the same (more statuses are fine)
+  const typed = (can: KoriCan<409, { '409': typeof ErrorBody }>) => can.fail(409, { error: 'dup' });
+  app.get('/typed', { responseSchema: { '401': ErrorBody, '409': ErrorBody }, handler: (ctx) => typed(ctx.can) });
+  // @ts-expect-error a can whose 409 has another schema
+  app.get('/typed2', { responseSchema: { '409': z.object({ other: z.number() }) }, handler: (ctx) => typed(ctx.can) });
   app.get('/none', (ctx) => {
     // @ts-expect-error fail: no declared statuses at all, so no status is accepted
     ctx.can.fail(401);
@@ -155,7 +173,7 @@ function stepStatuses() {
     withResponses(
       (ctx) => {
         const id: string = ctx.req.user.id;
-        return id ? ctx.can.fail(401, { error: id }) : ctx.can.fail(403);
+        return id ? ctx.can.fail(401, { error: id }) : ctx.can.fail(403, { error: 'no' });
       },
       { '403': ErrorBody },
     ),
@@ -187,6 +205,11 @@ function stepStatuses() {
   app.applyPlugin(auth).get('/plugin', (ctx) => ctx.res.reply(401, { error: 'x' }));
   // @ts-expect-error a plugin without withResponses steps declares nothing
   app.applyPlugin(defineKoriPlugin('p')).get('/plugin2', (ctx) => ctx.res.reply(401, { error: 'x' }));
+  // redeclaring a status replaces it in one flat map (no nested Omit<> & ...), so long chains stay shallow
+  type A = { '401': typeof ErrorBody; '403': typeof ErrorBody };
+  type B = { '401': z.ZodNumber };
+  const flat: Equal<Over<Over<A, B>, B>, { '401': z.ZodNumber; '403': typeof ErrorBody }> = true;
+  void flat;
   // a step annotated with fewer statuses still fits a chain that declares more
   const log = (ctx: Ctx<object, object>) => void ctx.req.path();
   app.onRequest(requireUser).onRequest(log);
