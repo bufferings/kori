@@ -15,12 +15,12 @@
   },
   "scripts": {
     "clean": "rimraf dist *.tsbuildinfo .turbo .tsup",
-    "typecheck": "echo 'typecheck: rewrite pending (PLAN-Zprime PR 11), skipped'",
-    "dev:getting-started": "echo 'dev:getting-started: rewrite pending (PLAN-Zprime PR 11), skipped'",
-    "dev:advanced-usage": "echo 'dev:advanced-usage: rewrite pending (PLAN-Zprime PR 11), skipped'",
-    "test": "echo 'test: rewrite pending (PLAN-Zprime PR 11), skipped'",
-    "test:watch": "echo 'test:watch: rewrite pending (PLAN-Zprime PR 11), skipped'",
-    "lint": "echo 'lint: rewrite pending (PLAN-Zprime PR 11), skipped'"
+    "typecheck": "echo 'typecheck: rewrite pending (rewrite PR 11), skipped'",
+    "dev:getting-started": "echo 'dev:getting-started: rewrite pending (rewrite PR 11), skipped'",
+    "dev:advanced-usage": "echo 'dev:advanced-usage: rewrite pending (rewrite PR 11), skipped'",
+    "test": "echo 'test: rewrite pending (rewrite PR 11), skipped'",
+    "test:watch": "echo 'test:watch: rewrite pending (rewrite PR 11), skipped'",
+    "lint": "echo 'lint: rewrite pending (rewrite PR 11), skipped'"
   },
   "dependencies": {
     "@korix/kori": "workspace:*",

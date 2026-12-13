@@ -1,4 +1,4 @@
-# Kori rewrite (PLAN-Zprime): release freeze
+# Kori rewrite: release freeze
 
 While the rewrite is in progress, no package in this repository can be published.
 These packages are marked `"private": true` (their `description` says so) and must be made public again in PR 12:

@@ -2,7 +2,7 @@
   "name": "@korix/std-schema-openapi-plugin",
   "version": "0.4.0",
   "private": true,
-  "description": "OpenAPI plugin for Standard JSON Schema in Kori framework (private during the PLAN-Zprime rewrite; see REWRITE.md)",
+  "description": "OpenAPI plugin for Standard JSON Schema in Kori framework (private during the rewrite; see REWRITE.md)",
   "type": "module",
   "author": "mitz (@bufferings)",
   "license": "MIT",
