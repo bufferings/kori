@@ -446,3 +446,68 @@ app.post('/users', {
 - 必要に応じて独自のバリデーションロジックを実装
 - OpenAPIドキュメントはまだスキーマから生成される
 - インタラクティブなドキュメントは`/docs`で利用可能
+
+## パスとoperationId
+
+パスパラメータはルートのパターンから決まります。`params`スキーマは型や説明を足しますが、どのパラメータがあるかはパターンが決めます。
+
+Hono形式のパターンは次のように変換されます。
+
+| ルートのパターン      | OpenAPIのパス                        |
+| --------------------- | ------------------------------------ |
+| `/users/:id`          | `/users/{id}`                        |
+| `/api/:version?`      | `/api/{version}`                     |
+| `/post/:date{[0-9]+}` | `/post/{date}`（正規表現は外れます） |
+
+OpenAPIで表せないルートは出力されず、infoレベルでログに残ります。`/files/*`のようなワイルドカードのパスと、独自のHTTPメソッドが該当します。
+
+各オペレーションには、メソッドとパスから`operationId`が付きます。
+
+| パス                           | メソッド | operationId                     |
+| ------------------------------ | -------- | ------------------------------- |
+| `/`                            | GET      | `getIndex`                      |
+| `/users/:id`                   | GET      | `getUsersById`                  |
+| `/teams/:teamId/users/:userId` | GET      | `getTeamsByTeamIdUsersByUserId` |
+
+`openApiMeta`で上書きしたり、ドキュメントから外したりできます。
+
+```typescript
+app.get('/users', {
+  pluginMeta: openApiMeta({ operationId: 'listUsers' }),
+  handler: (ctx) => ctx.res.json([]),
+});
+
+app.get('/internal', {
+  pluginMeta: openApiMeta({ exclude: true }),
+  handler: (ctx) => ctx.res.json({}),
+});
+```
+
+## 独自のスキーマコンバーター
+
+`stdSchemaOpenApiPlugin`は、Standard JSON Schemaのコンバーターを設定済みの`openApiPlugin`です。Standard JSON Schema以外のスキーマをドキュメントにするには、`openApiPlugin`に独自の`SchemaConverter`を渡します。
+
+```typescript
+import {
+  createKori,
+  createStdSchemaConverter,
+  openApiPlugin,
+  type SchemaConverter,
+} from '@korix/kori';
+
+const myConverter: SchemaConverter = {
+  name: 'my-converter',
+  canConvert: ({ schema }) => schema.provider === 'my-provider',
+  // ioはリクエストのスキーマなら'input'、レスポンスなら'output'
+  convert: ({ schema, io }) => ({ type: 'string' }),
+};
+
+const app = createKori().applyPlugin(
+  openApiPlugin({
+    info: { title: 'My API', version: '1.0.0' },
+    converters: [myConverter, createStdSchemaConverter()],
+  }),
+);
+```
+
+`canConvert`が最初に`true`を返したコンバーターが使われます。変換に失敗した部分はドキュメントから省かれ、パスパラメータは`{ type: 'string' }`になります。パラメータとレスポンスの変換失敗は警告としてログに出ます。

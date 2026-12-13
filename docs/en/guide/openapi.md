@@ -446,3 +446,68 @@ In this mode:
 - Implement your own validation logic if needed
 - OpenAPI documentation is still generated from schemas
 - Interactive documentation is available at `/docs`
+
+## Paths and Operation IDs
+
+Path parameters come from the route pattern. A `params` schema adds types and descriptions to them, but the pattern decides which parameters exist.
+
+Hono-style patterns are converted:
+
+| Route pattern         | OpenAPI path                          |
+| --------------------- | ------------------------------------- |
+| `/users/:id`          | `/users/{id}`                         |
+| `/api/:version?`      | `/api/{version}`                      |
+| `/post/:date{[0-9]+}` | `/post/{date}` (the regex is dropped) |
+
+Routes that OpenAPI cannot describe are skipped and logged at info level: wildcard paths such as `/files/*`, and custom HTTP methods.
+
+Each operation gets an `operationId` from its method and path:
+
+| Path                           | Method | operationId                     |
+| ------------------------------ | ------ | ------------------------------- |
+| `/`                            | GET    | `getIndex`                      |
+| `/users/:id`                   | GET    | `getUsersById`                  |
+| `/teams/:teamId/users/:userId` | GET    | `getTeamsByTeamIdUsersByUserId` |
+
+Override it, or leave a route out of the document, with `openApiMeta`:
+
+```typescript
+app.get('/users', {
+  pluginMeta: openApiMeta({ operationId: 'listUsers' }),
+  handler: (ctx) => ctx.res.json([]),
+});
+
+app.get('/internal', {
+  pluginMeta: openApiMeta({ exclude: true }),
+  handler: (ctx) => ctx.res.json({}),
+});
+```
+
+## Custom Schema Converters
+
+`stdSchemaOpenApiPlugin` is `openApiPlugin` with the Standard JSON Schema converter preset. To document schemas that are not Standard JSON Schema, use `openApiPlugin` with your own `SchemaConverter`:
+
+```typescript
+import {
+  createKori,
+  createStdSchemaConverter,
+  openApiPlugin,
+  type SchemaConverter,
+} from '@korix/kori';
+
+const myConverter: SchemaConverter = {
+  name: 'my-converter',
+  canConvert: ({ schema }) => schema.provider === 'my-provider',
+  // io is 'input' for request schemas and 'output' for response schemas
+  convert: ({ schema, io }) => ({ type: 'string' }),
+};
+
+const app = createKori().applyPlugin(
+  openApiPlugin({
+    info: { title: 'My API', version: '1.0.0' },
+    converters: [myConverter, createStdSchemaConverter()],
+  }),
+);
+```
+
+The first converter whose `canConvert` returns `true` is used. When a conversion fails, that part is left out of the document, and a path parameter falls back to `{ type: 'string' }`. Failed parameter and response conversions are logged as warnings.
