@@ -16,6 +16,31 @@ describe('KoriResponse build contract', () => {
     expect(body).toEqual({ ok: true });
   });
 
+  test('build() passes a fresh headers object each time when no custom headers are set', () => {
+    const OriginalResponse = globalThis.Response;
+    const inits: ResponseInit[] = [];
+    // Simulate a runtime (like @hono/node-server) that keeps the init object and mutates it.
+    globalThis.Response = class extends OriginalResponse {
+      constructor(body?: BodyInit | null, init?: ResponseInit) {
+        super(body, init);
+        if (init) {
+          inits.push(init);
+          (init.headers as Record<string, string>)['content-length'] = '5';
+        }
+      }
+    };
+    try {
+      createKoriResponse().json({ a: 1 }).build();
+      createKoriResponse().json({ longer: 'body' }).build();
+
+      expect(inits).toHaveLength(2);
+      expect(inits[0]?.headers).not.toBe(inits[1]?.headers);
+      expect(createKoriResponse().json({ x: 1 }).getHeadersCopy().get('content-length')).toBeNull();
+    } finally {
+      globalThis.Response = OriginalResponse;
+    }
+  });
+
   test('build() can be called only once', () => {
     const res = createKoriResponse().json({ ok: true });
 
