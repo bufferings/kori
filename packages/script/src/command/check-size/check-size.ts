@@ -207,6 +207,12 @@ export function readSizeLimits(rootDir: string): SizeLimits {
 
 export function checkSizeReport(rootDir: string, limits: SizeLimits = readSizeLimits(rootDir)): SizeReport {
   const packagesDir = join(rootDir, 'packages');
+  const coreDir = limits.core.package + '/';
+  const inCore = (limits.exclude ?? []).filter((e) => e === limits.core.package || e.startsWith(coreDir));
+  if (inCore.length > 0) {
+    // The core cap is the point of this check: nothing under the core package may be left out of it.
+    throw new Error(`size-limits.json "exclude" may not name the core package: ${inCore.join(', ')}`);
+  }
   const core = measurePackage(packagesDir, limits.core.package, limits.exclude);
   const packages = limits.total.packages.map((p) => measurePackage(packagesDir, p, limits.exclude));
   const totalLines = packages.reduce((sum, p) => sum + p.lines, 0);

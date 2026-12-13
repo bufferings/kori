@@ -135,4 +135,8 @@ describe('checkSizeReport', () => {
     write('packages/extra/src/server.ts', "import { createServer } from 'node:http';\n");
     expect(checkSizeReport(dir, limits(true)).ok).toBe(true);
   });
+  test('refuses an exclude entry under the core package', () => {
+    expect(() => checkSizeReport(dir, { ...limits(true), exclude: ['core/src/gen'] })).toThrow(/may not name the core/);
+    expect(() => checkSizeReport(dir, { ...limits(true), exclude: ['core'] })).toThrow(/may not name the core/);
+  });
 });
