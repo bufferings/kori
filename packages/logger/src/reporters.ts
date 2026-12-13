@@ -71,8 +71,9 @@ const show = (v: unknown): string => {
 export function prettyReporter(options: WriteOptions & { colors?: boolean } = {}): Reporter {
   const write = options.write ?? consoleWrite;
   return ({ time, level, msg, ...fields }) => {
-    const name = level.toUpperCase();
-    const parts = [clock(time), options.colors ? `\u001B[${COLORS[level]}m${name}\u001B[0m` : name, msg];
+    const name = String(level ?? 'info').toUpperCase();
+    const color = Object.hasOwn(COLORS, level) ? COLORS[level] : 0;
+    const parts = [clock(time), options.colors ? `\u001B[${color}m${name}\u001B[0m` : name, msg];
     for (const [key, value] of Object.entries(fields)) {
       parts.push(`${key}=${show(value)}`);
     }

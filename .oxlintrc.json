@@ -223,6 +223,12 @@
       }
     },
     {
+      "files": ["packages/logger/tests/**"],
+      "rules": {
+        "import/no-nodejs-modules": "off"
+      }
+    },
+    {
       "files": ["packages/openapi-swagger-ui-plugin/tests/**"],
       "rules": {
         "import/no-nodejs-modules": "off"
