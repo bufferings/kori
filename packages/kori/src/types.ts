@@ -139,10 +139,12 @@ export type KoriCan<S extends number, M = never> = {
   readonly [CAN]?: (status: S) => [M] extends [never] ? unknown : M;
   // Generic in the status (not a union of argument tuples), so a can whose status needs a body still fits a helper
   // typed by status only.
-  fail<K extends S>(
-    status: K,
+  // K is inferred from the argument (not constrained to S), so an undeclared status fails AT the status argument with a
+  // message naming the declared statuses, and the body is only required for a declared status whose schema needs it.
+  fail<const K extends number>(
+    status: K extends S ? K : { readonly 'status is not declared; declared': S },
     // eslint-disable-next-line typescript/no-explicit-any -- a helper typed by status only takes any body
-    ...body: [M] extends [never] ? [body?: any] : Rest<Bodies<M>[K & keyof Bodies<M>]>
+    ...body: [M] extends [never] ? [body?: any] : K extends S ? Rest<Bodies<M>[K & keyof Bodies<M>]> : [body?: unknown]
   ): never;
 };
 /** Typed reply: status must be a declared key, body must match that status's schema input. */
