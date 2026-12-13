@@ -19,6 +19,7 @@
     "packages/openapi-swagger-ui-plugin/scripts/**",
     ".baseline",
     "bench/**",
+    "packages/eslint-plugin/tests/fixtures/**",
     // Rewrite pending: these packages still use the old core API and are rebuilt in later PRs.
     // Their package.json scripts skip build/typecheck/lint/test until then. Remove each line with its PR.
     "packages/example/**" // PR 11
@@ -223,7 +224,7 @@
       }
     },
     {
-      "files": ["packages/logger/tests/**", "packages/cors/tests/**"],
+      "files": ["packages/logger/tests/**", "packages/cors/tests/**", "packages/eslint-plugin/tests/**"],
       "rules": {
         "import/no-nodejs-modules": "off"
       }
@@ -264,7 +265,13 @@
       "rules": {
         "kori/no-index-imports": "off"
       }
+    },
+    {
+      "files": ["packages/*/src/**", "packages/*/tests/**"],
+      "rules": {
+        "korix/no-discarded-value": "error"
+      }
     }
   ],
-  "jsPlugins": ["@korix/eslint-config/oxlint-plugin"]
+  "jsPlugins": ["@korix/eslint-config/oxlint-plugin", "@korix/eslint-plugin"]
 }

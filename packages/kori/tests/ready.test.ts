@@ -35,6 +35,7 @@ describe('ready()', () => {
   test('a dropped app.onRequest(x) makes ready() reject with KoriError', async () => {
     const app = createKori({ logger: quiet() });
     const step = function requireUser(_ctx: Ctx<object, object>) {};
+    // oxlint-disable-next-line korix/no-discarded-value -- the dropped value is what this test is about
     app.onRequest(step);
     app.get('/a', (ctx) => ctx.res.text('a'));
     const err: unknown = await app.ready().catch((e: unknown) => e);
@@ -48,6 +49,7 @@ describe('ready()', () => {
   test('a dropped applyPlugin and onStart are reported too; unattached: warn only logs', async () => {
     const { lines, factory } = memoryLogger();
     const app = createKori({ logger: factory, unattached: 'warn' });
+    // oxlint-disable-next-line korix/no-discarded-value -- the dropped value is what this test is about
     app.onStart(() => {});
     app.get('/a', (ctx) => ctx.res.text('a'));
     const server = await app.ready();
@@ -87,6 +89,7 @@ describe('ready()', () => {
   test('onStart on an unused value does not run', async () => {
     let ran = false;
     const app = createKori({ logger: quiet(), unattached: 'warn' });
+    // oxlint-disable-next-line korix/no-discarded-value -- the dropped value is what this test is about
     app.onStart(() => {
       ran = true;
     });

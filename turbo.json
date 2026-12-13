@@ -26,16 +26,20 @@
     "test": {
       "cache": false
     },
+    "@korix/eslint-plugin#test": {
+      "dependsOn": ["build"],
+      "cache": false
+    },
     "sync:version": {
       "cache": false,
       "dependsOn": ["@korix/script#build"]
     },
     "//#oxlint": {
-      "dependsOn": ["@korix/eslint-config#build"],
+      "dependsOn": ["@korix/eslint-config#build", "@korix/eslint-plugin#build"],
       "cache": false
     },
     "//#oxlint:fix": {
-      "dependsOn": ["@korix/eslint-config#build"],
+      "dependsOn": ["@korix/eslint-config#build", "@korix/eslint-plugin#build"],
       "cache": false
     }
   }

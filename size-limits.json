@@ -13,10 +13,11 @@
       "openapi-swagger-ui-plugin",
       "nodejs-server",
       "logger",
-      "cors"
+      "cors",
+      "eslint-plugin"
     ],
     "max": 2500
   },
-  "noNodeImports": ["kori", "logger", "cors"],
+  "noNodeImports": ["kori", "logger", "cors", "eslint-plugin"],
   "exclude": ["openapi-swagger-ui-plugin/src/assets"]
 }
