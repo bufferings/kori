@@ -29,16 +29,14 @@ const silent = () => {
 /** An app with openApi + swaggerUi at the root, or both under `prefix`, and one API route. */
 async function serve(options?: SwaggerUiOptions, prefix?: string): Promise<KoriServer> {
   const app = createKori({ validator: stdSchemaValidator(), logger: silent });
+  const at = prefix ? app.prefix(prefix) : app;
+  at.applyPlugin(stdSchemaOpenApi({ info, path: options?.openApiPath })).applyPlugin(swaggerUi(options));
   app.get('/pets/:id', {
     requestSchema: { params: z.object({ id: z.string() }) },
     responseSchema: { '200': z.object({ name: z.string() }) },
     handler: (ctx) => ctx.res.reply(200, { name: 'Tama' }),
   });
-  const at = prefix ? app.prefix(prefix) : app;
-  return at
-    .applyPlugin(stdSchemaOpenApi({ info, path: options?.openApiPath }))
-    .applyPlugin(swaggerUi(options))
-    .ready();
+  return app.ready();
 }
 const get = (server: KoriServer, path: string, init?: RequestInit) =>
   server.fetch(new Request(`http://localhost${path}`, init));

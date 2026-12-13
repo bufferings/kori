@@ -3,11 +3,23 @@
 // oxlint-disable-next-line import/consistent-type-specifier-style
 import type { Rule } from 'eslint';
 
-const DEFAULT_METHODS = ['onStart', 'onRequest', 'onResponse', 'onError', 'prefix', 'applyPlugin'];
+// applyPlugin is left out: a plugin that only registers routes (such as openApi()) is fine to apply as a statement,
+// and a dropped plugin that adds steps already fails ready() as unattached. Add it back with the `methods` option.
+const DEFAULT_METHODS = ['onStart', 'onRequest', 'onResponse', 'onError', 'prefix'];
+
+// Wrappers that hand on the value unchanged (the TypeScript ones are not in ESTree's types, hence a string set).
+const PASS_THROUGH = new Set<string>([
+  'AwaitExpression',
+  'ChainExpression',
+  'TSNonNullExpression',
+  'TSAsExpression',
+  'TSSatisfiesExpression',
+]);
 
 /**
  * True when the value of `node` is thrown away: it is the whole expression of an expression statement, possibly behind
- * `await`, inside a sequence, or anywhere behind `void`.
+ * `await`, `!`, `as`, `satisfies`, a branch of `?:` or the right side of `&&`/`||`/`??`, inside a sequence, or anywhere
+ * behind `void`.
  */
 function isDiscarded(node: Rule.Node): boolean {
   let current: Rule.Node = node;
@@ -23,11 +35,20 @@ function isDiscarded(node: Rule.Node): boolean {
           return true;
         }
         break;
-      case 'AwaitExpression':
-      case 'ChainExpression':
+      case 'ConditionalExpression':
+        if (parent.test === current) {
+          return false;
+        }
+        break;
+      case 'LogicalExpression':
+        if (parent.right !== current) {
+          return false;
+        }
         break;
       default:
-        return false;
+        if (!PASS_THROUGH.has(parent.type)) {
+          return false;
+        }
     }
     current = parent;
     parent = parent.parent;
@@ -35,7 +56,7 @@ function isDiscarded(node: Rule.Node): boolean {
   return false;
 }
 
-/** Reports a dropped return value of a Kori method that returns a new value (steps, prefixes, plugins). */
+/** Reports a dropped return value of a Kori method that returns a new value (steps, prefixes). */
 export const noDiscardedValue: Rule.RuleModule = {
   meta: {
     type: 'problem',

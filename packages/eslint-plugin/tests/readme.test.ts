@@ -20,20 +20,34 @@ test('the README examples report what they say', () => {
   expect(lint(good)).toEqual([]);
 });
 
-test('the README options example is a valid rule config', () => {
-  expect(blocks[2]).toBe(`'@korix/no-discarded-value': ['error', { methods: ['onRequest', 'prefix'] }]\n`);
+test('the README plugin example is not reported, and its chained form keeps both routes', () => {
+  expect(blocks[2]).toContain("defineKoriPlugin('p').get('/a', handler).get('/b', handler)");
+  expect(lint(blocks[2] ?? '')).toEqual([]);
+});
+
+test('the README options example is a valid rule config that adds applyPlugin back', () => {
+  const methods = ['onStart', 'onRequest', 'onResponse', 'onError', 'prefix', 'applyPlugin'];
+  expect(blocks[3]).toBe(
+    "'@korix/no-discarded-value': ['error', { methods: ['onStart', 'onRequest', 'onResponse', 'onError', 'prefix', 'applyPlugin'] }]\n",
+  );
   const config: Linter.Config = {
     plugins: { '@korix': plugin },
-    rules: { '@korix/no-discarded-value': ['error', { methods: ['onRequest', 'prefix'] }] },
+    rules: { '@korix/no-discarded-value': ['error', { methods }] },
   };
-  expect(lint('app.prefix("/a"); app.onError(f);', config)).toEqual([['@korix/no-discarded-value', 1]]);
+  expect(lint('app.applyPlugin(p);\napp.onError(f);', plugin.configs.recommended)).toEqual([
+    ['@korix/no-discarded-value', 2],
+  ]);
+  expect(lint('app.applyPlugin(p);\napp.onError(f);', config)).toEqual([
+    ['@korix/no-discarded-value', 1],
+    ['@korix/no-discarded-value', 2],
+  ]);
 });
 
 test('the README configs match the plugin', () => {
-  expect(blocks[3]).toContain('korix.configs.recommended');
-  expect(blocks[4]).toContain(`rules: { '@korix/no-discarded-value': 'error' }`);
+  expect(blocks[4]).toContain('korix.configs.recommended');
+  expect(blocks[5]).toContain(`rules: { '@korix/no-discarded-value': 'error' }`);
   expect(plugin.configs.recommended.rules).toEqual({ '@korix/no-discarded-value': 'error' });
-  const oxlint = JSON.parse(blocks[5] ?? '') as { jsPlugins: string[]; rules: Record<string, string> };
+  const oxlint = JSON.parse(blocks[6] ?? '') as { jsPlugins: string[]; rules: Record<string, string> };
   expect(oxlint).toEqual({ jsPlugins: ['@korix/eslint-plugin'], rules: { 'korix/no-discarded-value': 'error' } });
   expect(plugin.meta.name).toBe('korix');
 });

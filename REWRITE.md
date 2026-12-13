@@ -29,7 +29,7 @@ and oxlint ignores it. Rebuilt so far (scripts and lint back on, still private):
 - `@korix/cors` (PR 9: `cors({ origin?, methods?, allowHeaders?, exposeHeaders?, credentials?, maxAge? })`, a
   `wrapRequest` function that answers preflights and adds CORS headers)
 - `@korix/eslint-plugin` (PR 10: the `no-discarded-value` rule for ESLint and Oxlint, which reports a dropped return
-  value of `onStart`, `onRequest`, `onResponse`, `onError`, `prefix` or `applyPlugin`)
+  value of `onStart`, `onRequest`, `onResponse`, `onError` or `prefix`)
 
 `@korix/example`, `@korix/script` and `@korix/eslint-config` were private before the rewrite and stay private.
 

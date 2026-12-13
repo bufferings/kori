@@ -1,4 +1,6 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 import { Linter } from 'eslint';
 import { expect, test } from 'vitest';
@@ -19,4 +21,24 @@ test('configs.recommended enables @korix/no-discarded-value as an error in ESLin
     plugin.configs.recommended,
   ]);
   expect(messages.map((m) => [m.ruleId, m.severity, m.line])).toEqual([['@korix/no-discarded-value', 2, 1]]);
+});
+
+// There is no `development` condition pointing at src: src imports `./no-discarded-value.js`, which exists only in dist.
+// Both need the built dist; `pnpm test` builds it first.
+test('the package resolves to dist under the development condition, in Node and in Vitest', async () => {
+  const out = execFileSync(
+    process.execPath,
+    [
+      '--conditions=development',
+      '--input-type=module',
+      '-e',
+      `console.log(import.meta.resolve('@korix/eslint-plugin'))`,
+    ],
+    { cwd: fileURLToPath(new URL('..', import.meta.url)), encoding: 'utf8' },
+  );
+  expect(out.trim()).toMatch(/\/dist\/index\.js$/);
+  const name = '@korix/eslint-plugin';
+  const mod = (await import(name)) as { default: typeof plugin };
+  expect(mod.default.meta.name).toBe('korix');
+  expect(mod.default.rules['no-discarded-value']).not.toBe(noDiscardedValue);
 });

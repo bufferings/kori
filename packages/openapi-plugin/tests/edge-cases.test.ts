@@ -116,9 +116,9 @@ describe('document validity and naming', () => {
   });
 
   test('routes served by any openApi() instance are left out of every document', async () => {
-    const app = createKori({ validator: stdSchemaValidator() })
-      .applyPlugin(openApi({ info, converter }))
-      .applyPlugin(openApi({ info, converter, path: '/v2/openapi.json' }));
+    const app = createKori({ validator: stdSchemaValidator() });
+    app.applyPlugin(openApi({ info, converter }));
+    app.applyPlugin(openApi({ info, converter, path: '/v2/openapi.json' }));
     app.get('/ping', (ctx) => ctx.res.text('pong'));
     const server = await app.ready();
     for (const p of ['/openapi.json', '/v2/openapi.json']) {

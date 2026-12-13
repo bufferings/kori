@@ -54,9 +54,8 @@ async function serve(
   options: Partial<OpenApiOptions> = {},
 ): Promise<{ doc: Doc; lines: ReturnType<typeof memoryLogger>['lines']; fetch: (p: string) => Promise<Response> }> {
   const { lines, factory } = memoryLogger();
-  const app = createKori({ validator: stdSchemaValidator(), logger: factory }).applyPlugin(
-    openApi({ info, converter: zodConverter(), ...options }),
-  );
+  const app = createKori({ validator: stdSchemaValidator(), logger: factory });
+  app.applyPlugin(openApi({ info, converter: zodConverter(), ...options }));
   register(app);
   const server = await app.ready();
   const fetch = (p: string) => server.fetch(new Request(`http://localhost${p}`));
@@ -132,9 +131,8 @@ describe('the served document', () => {
 
   test('is built once, at the first request, and cached', async () => {
     const converter = zodConverter();
-    const app = createKori({ validator: stdSchemaValidator(), logger: memoryLogger().factory }).applyPlugin(
-      openApi({ info, converter }),
-    );
+    const app = createKori({ validator: stdSchemaValidator(), logger: memoryLogger().factory });
+    app.applyPlugin(openApi({ info, converter }));
     app.post('/x', { requestSchema: { body: z.object({ a: z.string() }) }, handler: (ctx) => ctx.res.text('x') });
     const server = await app.ready();
     expect(converter.calls).toBe(0);
@@ -149,7 +147,8 @@ describe('the served document', () => {
   test('one plugin value applied to two apps documents each app', async () => {
     const plugin = openApi({ info, converter: zodConverter() });
     const docOf = async (path: string) => {
-      const app = createKori({ logger: memoryLogger().factory }).applyPlugin(plugin);
+      const app = createKori({ logger: memoryLogger().factory });
+      app.applyPlugin(plugin);
       app.get(path, (ctx) => ctx.res.text('x'));
       const server = await app.ready();
       return (await (await server.fetch(new Request('http://localhost/openapi.json'))).json()) as Doc;
