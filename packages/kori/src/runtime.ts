@@ -408,7 +408,18 @@ async function checkResponse(out: Response, rs: Record<string, StandardSchema>, 
   }
   const replied = REPLIED.has(out);
   const body: unknown = bodiless ? undefined : replied ? REPLIED.get(out) : await out.clone().json().catch(none);
-  const r = await c.rt.options.validator?.validate(schema, body); // ready() made sure there is a validator
+  // ready() made sure there is a validator. In 'log' a throwing validator is logged, never answered.
+  let threw = false;
+  const r = await c.rt.options.validator?.validate(schema, body).catch((e: unknown) => {
+    if (strict) {
+      throw e;
+    }
+    threw = true;
+    c.log().error(`Kori: ${c.where}: response validator threw`, { route: c.where, status: out.status, error: e });
+  });
+  if (threw) {
+    return out;
+  }
   if (!r?.ok) {
     return fail(`: ${out.status} ${bodiless ? 'missing body' : 'body'} fails its responseSchema`, r?.issues);
   }

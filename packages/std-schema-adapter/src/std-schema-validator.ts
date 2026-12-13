@@ -28,8 +28,10 @@ export function stdSchemaValidator(): KoriValidator {
     validate(schema, value) {
       try {
         const r: StdResult | Promise<StdResult> = schema['~standard'].validate(value);
-        // a sync result is wrapped without an extra await (the common case for zod and valibot)
-        return r instanceof Promise ? r.then(toResult) : Promise.resolve(toResult(r));
+        // Any thenable (including a Promise from another realm) is awaited; a plain result is wrapped.
+        return typeof (r as { then?: unknown }).then === 'function'
+          ? Promise.resolve(r).then(toResult)
+          : Promise.resolve(toResult(r as StdResult));
       } catch (e) {
         return Promise.reject(e instanceof Error ? e : new Error(String(e)));
       }
