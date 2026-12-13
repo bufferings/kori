@@ -103,6 +103,17 @@ describe('the served document', () => {
     expect(Object.keys(doc.paths)).toEqual(['/public']);
   });
 
+  test('meta.openapi === false leaves a route out; other falsy values do not', async () => {
+    const { doc } = await serve((app) => {
+      app.get('/docs', { meta: { openapi: false }, handler: (ctx) => ctx.res.text('ui') });
+      app.post('/docs', (ctx) => ctx.res.text('kept'));
+      app.get('/null', { meta: { openapi: null }, handler: (ctx) => ctx.res.text('n') });
+      app.get('/zero', { meta: { openapi: 0 }, handler: (ctx) => ctx.res.text('z') });
+    });
+    expect(Object.keys(doc.paths)).toEqual(['/docs', '/null', '/zero']);
+    expect(Object.keys(doc.paths['/docs'] ?? {})).toEqual(['post']);
+  });
+
   test('is built once, at the first request, and cached', async () => {
     const converter = zodConverter();
     const app = createKori({ validator: stdSchemaValidator(), logger: memoryLogger().factory });

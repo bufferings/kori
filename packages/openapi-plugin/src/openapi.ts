@@ -30,7 +30,7 @@ export type OpenApiOptions = {
   components?: ComponentsObject;
 };
 
-/** What a route may put under `meta.openapi`; copied onto its operation. */
+/** What a route may put under `meta.openapi`; copied onto its operation. `meta.openapi: false` leaves the route out. */
 export type OpenApiRouteMeta = {
   summary?: string;
   description?: string;
@@ -110,6 +110,7 @@ export async function buildOpenApiDocument(
     if (
       !OPENAPI_METHODS.has(method) ||
       (route.meta as Record<symbol, unknown>)[DOCUMENT_ROUTE] ||
+      route.meta.openapi === false ||
       options.exclude?.(route)
     ) {
       continue;

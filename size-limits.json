@@ -5,8 +5,15 @@
     "max": 1000
   },
   "total": {
-    "packages": ["kori", "std-schema-adapter", "openapi-plugin", "std-schema-openapi-plugin"],
+    "packages": [
+      "kori",
+      "std-schema-adapter",
+      "openapi-plugin",
+      "std-schema-openapi-plugin",
+      "openapi-swagger-ui-plugin"
+    ],
     "max": 2500
   },
-  "noNodeImports": ["kori"]
+  "noNodeImports": ["kori"],
+  "exclude": ["openapi-swagger-ui-plugin/src/assets"]
 }

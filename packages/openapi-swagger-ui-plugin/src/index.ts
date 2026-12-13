@@ -1,1 +1,1 @@
-export { type SwaggerUiOptions, swaggerUiPlugin } from './swagger-ui-plugin.js';
+export { swaggerUi, type SwaggerUiOptions } from './swagger-ui-plugin.js';
