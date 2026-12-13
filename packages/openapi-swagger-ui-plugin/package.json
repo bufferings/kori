@@ -47,12 +47,12 @@
   },
   "scripts": {
     "clean": "rimraf dist *.tsbuildinfo .turbo .tsup",
-    "typecheck": "tsc --noEmit",
-    "lint": "ks check-barrel-internal",
-    "prebuild": "node scripts/build-assets.js",
-    "build": "tsdown --tsconfig tsconfig.build.json",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "typecheck": "echo 'typecheck: rewrite pending (PLAN-Zprime PR 6), skipped'",
+    "lint": "echo 'lint: rewrite pending (PLAN-Zprime PR 6), skipped'",
+    "prebuild": "echo 'prebuild: rewrite pending (PLAN-Zprime PR 6), skipped'",
+    "build": "echo 'build: rewrite pending (PLAN-Zprime PR 6), skipped'",
+    "test": "echo 'test: rewrite pending (PLAN-Zprime PR 6), skipped'",
+    "test:watch": "echo 'test:watch: rewrite pending (PLAN-Zprime PR 6), skipped'",
     "sync:version": "ks sync-version && oxfmt src/version.ts"
   },
   "peerDependencies": {

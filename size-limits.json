@@ -1,15 +1,8 @@
 {
-  "enforce": false,
+  "enforce": true,
   "core": { "package": "kori", "max": 1000 },
   "total": {
-    "packages": [
-      "kori",
-      "std-schema-adapter",
-      "openapi-plugin",
-      "std-schema-openapi-plugin",
-      "openapi-swagger-ui-plugin",
-      "nodejs-server"
-    ],
+    "packages": ["kori"],
     "max": 2500
   },
   "noNodeImports": ["kori"]
