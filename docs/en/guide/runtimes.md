@@ -6,7 +6,7 @@ is what most JavaScript runtimes serve.
 
 ## Node.js
 
-`@korix/nodejs-server` serves the app on Node.js 22 or later.
+`@korix/nodejs-server` serves the app on Node.js 22.12 or later.
 
 ```ts
 import { createKori } from '@korix/kori';

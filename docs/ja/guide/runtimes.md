@@ -4,7 +4,7 @@
 
 ## Node.js
 
-`@korix/nodejs-server` は、Node.js 22以降でアプリを配信します。
+`@korix/nodejs-server` は、Node.js 22.12以降でアプリを配信します。
 
 ```ts
 import { createKori } from '@korix/kori';

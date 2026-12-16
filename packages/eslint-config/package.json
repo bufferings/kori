@@ -13,7 +13,7 @@
   "homepage": "https://github.com/bufferings/kori",
   "bugs": "https://github.com/bufferings/kori/issues",
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.12.0"
   },
   "files": [
     "dist"

@@ -14,7 +14,7 @@
 https://bufferings.github.io/kori and the examples in
 https://github.com/bufferings/kori/tree/main/packages/example.
 
-Node.js 22 or later is required (`engines.node >= 22.0.0`); Node 20 is no longer supported.
+Node.js 22.12 or later is required (`engines.node >= 22.12.0`, as Hono 5 needs); Node 20 is no longer supported.
 
 - An app is built from immutable values. `createKori()` returns the root value; each step method (`onStart`,
   `onRequest`, `onResponse`, `onError`) and `prefix` returns a new value and leaves the one it was called on

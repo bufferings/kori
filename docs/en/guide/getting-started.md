@@ -5,7 +5,7 @@ then splits the routes into their own files.
 
 ## Install
 
-Kori needs Node.js 22 or later (or Bun, Deno or Cloudflare Workers; see
+Kori needs Node.js 22.12 or later (or Bun, Deno or Cloudflare Workers; see
 [Runtimes](./runtimes)).
 
 ```bash
