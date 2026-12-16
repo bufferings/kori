@@ -34,6 +34,31 @@ describe('routing', () => {
     expect(await (await server.fetch(req('/o/1/2'))).json()).toEqual({ a: '1', b: '2' });
   });
 
+  // Hono 5 router rules, pinned so a router upgrade that changes them shows up here.
+  test('a trailing * matches zero or more segments; a * inside a segment is a literal', async () => {
+    const app = createKori({ validator: testValidator, logger: quiet() });
+    app.get('/files/*', (ctx) => ctx.res.text('files'));
+    app.get('/x*y', (ctx) => ctx.res.text('xy'));
+    const server = await app.ready();
+    for (const p of ['/files', '/files/a', '/files/a/b']) {
+      expect((await server.fetch(req(p))).status).toBe(200);
+    }
+    expect((await server.fetch(req('/x*y'))).status).toBe(200);
+    expect((await server.fetch(req('/xay'))).status).toBe(404);
+  });
+
+  test('an optional param after a wildcard is rejected when the app starts', async () => {
+    let started = false;
+    const app = createKori({ validator: testValidator, logger: quiet() }).onStart((ctx) => {
+      started = true;
+      return ctx.withEnv({ db: 1 });
+    });
+    app.get('/ok', (ctx) => ctx.res.json({ db: ctx.env.db }));
+    app.get('/files/*/:name?', (ctx) => ctx.res.text('f'));
+    await expect(app.ready()).rejects.toThrow("Kori: the router can't take GET /files/*/:name?");
+    expect(started).toBe(false);
+  });
+
   test('a trailing slash is ignored', async () => {
     const server = await routingApp();
     expect(await (await server.fetch(req('/w/7/'))).json()).toEqual({ w: '7' });

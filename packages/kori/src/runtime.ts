@@ -194,6 +194,20 @@ export async function startApp(root: Root): Promise<KoriServer> {
   if (r) {
     throw new KoriError(`Kori: ${r.method} ${r.path} needs createKori({ validator: stdSchemaValidator() })`);
   }
+  // The router compiles on its first match, and a path it can't take would break every request: check now.
+  const compiles = (rs: RouteInfo[]) => {
+    const probe = new SmartRouter<number>({ routers: [new RegExpRouter(), new TrieRouter()] });
+    rs.forEach((x, i) => probe.add(x.method, x.path, i));
+    try {
+      return !!probe.match('GET', '/');
+    } catch {
+      return false;
+    }
+  };
+  if (!compiles(routes)) {
+    const bad = routes.find((x) => !compiles([x]));
+    throw new KoriError(`Kori: the router can't take ${bad ? `${bad.method} ${bad.path}` : 'this set of route paths'}`);
+  }
 
   // 3. onStart: only used values, parent before child; each value its own env (env per position).
   const envs = new Map<Node, object>();

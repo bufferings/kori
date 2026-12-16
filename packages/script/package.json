@@ -7,7 +7,7 @@
   "author": "mitz (@bufferings)",
   "license": "MIT",
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.12.0"
   },
   "bin": {
     "ks": "./bin/ks.js"

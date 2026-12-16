@@ -4,7 +4,7 @@
 
 ## インストール
 
-KoriにはNode.js 22以降が必要です（Bun、Deno、Cloudflare Workersでも動きます。[ランタイム](./runtimes) を参照）。
+KoriにはNode.js 22.12以降が必要です（Bun、Deno、Cloudflare Workersでも動きます。[ランタイム](./runtimes) を参照）。
 
 ```bash
 npm install @korix/kori @korix/std-schema-adapter @korix/nodejs-server zod
