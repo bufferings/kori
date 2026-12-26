@@ -72,9 +72,9 @@
   "devDependencies": {
     "@korix/script": "workspace:*",
     "@types/node": "catalog:",
-    "@typescript-eslint/parser": "8.74.0",
-    "eslint": "10.16.0",
-    "oxlint": "1.96.0",
+    "@typescript-eslint/parser": "8.76.0",
+    "eslint": "10.17.0",
+    "oxlint": "1.98.0",
     "rimraf": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
