@@ -70,7 +70,7 @@
     "@korix/std-schema-adapter": "workspace:*",
     "@seriousme/openapi-schema-validator": "2.12.0",
     "@types/node": "catalog:",
-    "openapi3-ts": "4.6.2",
+    "openapi3-ts": "4.6.3",
     "rimraf": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
