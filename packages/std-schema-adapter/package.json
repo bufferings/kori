@@ -69,7 +69,7 @@
     "@korix/kori": "workspace:*",
     "@korix/script": "workspace:*",
     "@types/node": "catalog:",
-    "arktype": "3.0.4",
+    "arktype": "3.0.11",
     "rimraf": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
